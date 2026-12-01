@@ -10,6 +10,9 @@ import { Drawer } from "@/components/ui/drawer";
 import { channelLabel } from "@/components/ui/meeting-channel";
 import { Pill } from "@/components/ui/pill";
 import { RichTextEditor } from "@/components/ui/rich-text";
+import { AttachmentPicker } from "@/components/ui/attachments";
+import { discardUploadAction } from "@/app/actions/attachments";
+import type { PendingAttachment } from "@/lib/attachments";
 import { useToast } from "@/components/ui/toast";
 import type { MeetingAiAssist } from "@/lib/ai";
 import { OUTCOME_SECTIONS, PULSE_INDICATORS, PULSE_SCALE, PULSE_SCALE_AR } from "@/lib/constants";
@@ -42,6 +45,7 @@ type FormState = {
   followups: Array<{ item: string; targetDate: string }>;
   aiSummary: string;
   aiAccepted: boolean;
+  attachments: PendingAttachment[];
 };
 
 function blank(): FormState {
@@ -63,6 +67,7 @@ function blank(): FormState {
     followups: [],
     aiSummary: "",
     aiAccepted: false,
+    attachments: [],
   };
 }
 
@@ -70,10 +75,12 @@ export function MeetingFormDrawer({
   open,
   employees,
   onClose,
+  attachmentsOn = false,
 }: {
   open: boolean;
   employees: EmployeeRecord[];
   onClose: () => void;
+  attachmentsOn?: boolean;
 }) {
   const { toast } = useToast();
   const t = useT();
@@ -120,7 +127,9 @@ export function MeetingFormDrawer({
 
   const canAdd = form.meetingType === "Group" || form.employeeCodes.length === 0;
 
-  function close() {
+  function close(saved = false) {
+    // Cancelled: remove files that were uploaded for this unsaved meeting.
+    if (!saved) form.attachments.forEach((a) => void discardUploadAction(a.publicId, a.resourceType));
     setForm(blank());
     setAi(null);
     onClose();
@@ -151,6 +160,7 @@ export function MeetingFormDrawer({
       pulseNote: form.pulseNote,
       aiSummary: form.aiAccepted ? form.aiSummary : "",
       followups: form.followups,
+      attachments: form.attachments,
     });
     setSaving(false);
 
@@ -161,18 +171,18 @@ export function MeetingFormDrawer({
 
     // Fill dept/unit/team from first employee if blank
     toast(t(`${result.id} saved to meeting history.`, `تم حفظ ${result.id} في سجل الاجتماعات.`));
-    close();
+    close(true);
   }
 
   return (
     <Drawer
       open={open}
       title={t("New meeting record", "سجل اجتماع جديد")}
-      onClose={close}
+      onClose={() => close()}
       width={1040}
       footer={
         <>
-          <Button aria-label={t("Cancel new meeting", "إلغاء سجل الاجتماع الجديد")} onClick={close}>
+          <Button aria-label={t("Cancel new meeting", "إلغاء سجل الاجتماع الجديد")} onClick={() => close()}>
             {t("Cancel", "إلغاء")}
           </Button>
           <Button
@@ -522,6 +532,17 @@ export function MeetingFormDrawer({
           {t("Pulse ratings are recorded for individual meetings only.", "تُسجَّل تقييمات النبض للاجتماعات الفردية فقط.")}
         </section>
       )}
+
+      {attachmentsOn ? (
+        <section className="space-y-3 rounded-[var(--radius)] border border-line bg-surface p-4">
+          <h3 className="text-sm">{t("Attachments", "المرفقات")}</h3>
+          <AttachmentPicker
+            owner="meeting"
+            value={form.attachments}
+            onChange={(attachments) => setForm((f) => ({ ...f, attachments }))}
+          />
+        </section>
+      ) : null}
 
       <section className="space-y-3 rounded-[var(--radius)] border border-line bg-surface p-4">
         <div className="flex items-center justify-between gap-2">

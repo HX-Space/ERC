@@ -1,5 +1,8 @@
 "use client";
 
+import { AttachmentList, AttachmentPicker, uploadAttachment } from "@/components/ui/attachments";
+import { discardUploadAction } from "@/app/actions/attachments";
+import type { PendingAttachment } from "@/lib/attachments";
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { organizeFeedbackAction } from "@/app/actions/ai";
@@ -29,6 +32,7 @@ export function FeedbackView({
   feedback,
   isAdmin,
   cycle,
+  attachmentsOn = false,
 }: {
   managers: ManagerRecord[];
   manager: ManagerRecord | null;
@@ -36,6 +40,7 @@ export function FeedbackView({
   feedback: ManagerFeedbackRecord[];
   isAdmin: boolean;
   cycle: string;
+  attachmentsOn?: boolean;
 }) {
   const t = useT();
   const uiLang = useLang();
@@ -56,6 +61,7 @@ export function FeedbackView({
   const audio = useRef<Blob | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [files, setFiles] = useState<PendingAttachment[]>([]);
 
   const latestByEmp = useMemo(() => {
     const map = new Map<string, ManagerFeedbackRecord>();
@@ -86,6 +92,29 @@ export function FeedbackView({
     setHasAudio(Boolean(ex?.hasAudio));
     audio.current = null;
     setConfirming(false);
+    setFiles([]);
+  }
+
+  /** Closes the drawer without saving: files uploaded for it are removed again. */
+  function closeDrawer() {
+    files.forEach((f) => void discardUploadAction(f.publicId, f.resourceType));
+    setFiles([]);
+    setSelected(null);
+  }
+
+  /** Keeps the recorded voice note as an audio attachment (uploaded once, when the feedback is saved). */
+  async function uploadVoiceNote(): Promise<PendingAttachment | null> {
+    if (!attachmentsOn || mode !== "voice" || !audio.current || !employee) return null;
+    const type = audio.current.type;
+    const ext = type.includes("ogg") ? "ogg" : type.includes("mp4") || type.includes("m4a") ? "m4a" : type.includes("wav") ? "wav" : "webm";
+    try {
+      const up = await uploadAttachment("feedback", audio.current, `voice-note-${employee.code}.${ext}`);
+      audio.current = null; // saved: don't upload the same recording twice
+      return up;
+    } catch {
+      toast(t("The voice note could not be kept; the transcript is saved.", "تعذر حفظ التسجيل الصوتي؛ تم حفظ النص."));
+      return null;
+    }
   }
 
   async function save(status: "Draft" | "Submitted") {
@@ -105,6 +134,7 @@ export function FeedbackView({
       return;
     }
     setSaving(true);
+    const voice = await uploadVoiceNote();
     const result = await saveFeedbackAction({
       employeeCode: employee.code,
       managerCode: manager.code,
@@ -116,6 +146,7 @@ export function FeedbackView({
       aiSummary: ai?.summary ?? null,
       existingId:
         existing && existing.status === "Draft" ? existing.id : undefined,
+      attachments: voice ? [...files, voice] : files,
     });
     setSaving(false);
     if (!result.ok) {
@@ -127,6 +158,7 @@ export function FeedbackView({
         ? t(`Feedback submitted for ${employee.name}.`, `تم إرسال الملاحظات بخصوص ${employee.name}.`)
         : t("Draft saved.", "تم حفظ المسودة."),
     );
+    setFiles([]);
     setSelected(null);
     router.refresh();
   }
@@ -308,7 +340,7 @@ export function FeedbackView({
       <Drawer
         open={Boolean(selected && employee)}
         title={t("Employee feedback", "ملاحظات الموظف")}
-        onClose={() => setSelected(null)}
+        onClose={closeDrawer}
         footer={
           locked ? (
             <Button aria-label={t("Close feedback", "إغلاق الملاحظات")} onClick={() => setSelected(null)}>
@@ -333,7 +365,7 @@ export function FeedbackView({
             </>
           ) : (
             <>
-              <Button aria-label={t("Cancel feedback", "إلغاء الملاحظات")} onClick={() => setSelected(null)}>
+              <Button aria-label={t("Cancel feedback", "إلغاء الملاحظات")} onClick={closeDrawer}>
                 {t("Cancel", "إلغاء")}
               </Button>
               <Button
@@ -386,6 +418,7 @@ export function FeedbackView({
                 <blockquote className="border-s-2 border-line-2 ps-3 whitespace-pre-wrap" dir="auto">
                   {existing!.body}
                 </blockquote>
+                <AttachmentList items={existing!.attachments} className="pt-1" />
               </section>
             ) : (
               <>
@@ -543,6 +576,27 @@ export function FeedbackView({
                       ) : null,
                     )}
                   </div>
+                ) : null}
+
+                {attachmentsOn ? (
+                  <section className="space-y-3 rounded-[var(--radius)] border border-line bg-surface p-4">
+                    <h3 className="text-sm">{t("Attachments", "المرفقات")}</h3>
+                    <AttachmentList items={existing?.attachments} />
+                    <AttachmentPicker
+                      owner="feedback"
+                      value={files}
+                      onChange={setFiles}
+                      max={Math.max(0, 5 - (existing?.attachments?.length ?? 0))}
+                    />
+                    {mode === "voice" ? (
+                      <p className="text-[12px] text-muted">
+                        {t(
+                          "The recorded voice note is kept as an attachment when you save.",
+                          "يُحفظ التسجيل الصوتي كمرفق عند الحفظ.",
+                        )}
+                      </p>
+                    ) : null}
+                  </section>
                 ) : null}
               </>
             )}

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { MeetingChannelMark } from "@/components/ui/meeting-channel";
 import { Pill } from "@/components/ui/pill";
 import { RichTextView } from "@/components/ui/rich-text";
+import { AttachmentList } from "@/components/ui/attachments";
 import { OUTCOME_SECTIONS, PULSE_INDICATORS, PULSE_SCALE, PULSE_SCALE_AR } from "@/lib/constants";
 import { formatDate } from "@/lib/format";
 import { avgPulse, formatPulse } from "@/lib/pulse";
@@ -91,6 +92,7 @@ export function MeetingDrawer({
             );
           })}
         </dl>
+        <AttachmentList items={meeting.attachments} className="pt-1" />
       </section>
 
       {meeting.pulse ? (
@@ -147,6 +149,8 @@ export function MeetingDrawer({
                 </Pill>
                 <span>{f.item}</span>
                 <span className="mono text-xs text-faint">{fmtDate(f.targetDate)}</span>
+                {f.note ? <span className="basis-full text-xs text-muted" dir="auto">{f.note}</span> : null}
+                <AttachmentList items={f.attachments} className="basis-full" />
               </li>
             ))}
           </ul>

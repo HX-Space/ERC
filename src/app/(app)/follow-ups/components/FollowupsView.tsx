@@ -12,6 +12,8 @@ import { isOverdue } from "@/lib/followups";
 import { formatDate } from "@/lib/format";
 import type { FollowupRecord } from "@/types";
 import { CloseFollowupDialog } from "./CloseFollowupDialog";
+import { AttachmentList } from "@/components/ui/attachments";
+import type { PendingAttachment } from "@/lib/attachments";
 
 type Filter = "Open" | "Overdue" | "Closed" | "All";
 
@@ -19,10 +21,12 @@ export function FollowupsView({
   followups,
   canClose,
   initialFilter = "Open",
+  attachmentsOn = false,
 }: {
   followups: FollowupRecord[];
   canClose: boolean;
   initialFilter?: Filter;
+  attachmentsOn?: boolean;
 }) {
   const { toast } = useToast();
   const t = useT();
@@ -60,10 +64,10 @@ export function FollowupsView({
     return rows;
   }, [followups, filter]);
 
-  async function confirmClose(note: string) {
+  async function confirmClose(note: string, attachments: PendingAttachment[]) {
     if (!closing) return;
     setPending(true);
-    const result = await closeFollowupAction(closing.id, note);
+    const result = await closeFollowupAction(closing.id, note, attachments);
     setPending(false);
     if (!result.ok) {
       toast(result.error);
@@ -170,7 +174,8 @@ export function FollowupsView({
                       </Pill>
                     </td>
                     <td className="max-w-[22rem] px-3 py-3 text-sm" dir="auto">
-                      {f.note ? f.note : <span className="text-faint">—</span>}
+                      {f.note ? f.note : f.attachments?.length ? null : <span className="text-faint">—</span>}
+                      <AttachmentList items={f.attachments} className={f.note ? "mt-2" : ""} />
                     </td>
                     {canClose ? (
                       <td className="px-3 py-3 text-center">
@@ -220,6 +225,7 @@ export function FollowupsView({
         pending={pending}
         onClose={() => setClosing(null)}
         onConfirm={confirmClose}
+        attachmentsOn={attachmentsOn}
       />
     </>
   );

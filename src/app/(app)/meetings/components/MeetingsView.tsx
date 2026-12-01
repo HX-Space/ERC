@@ -20,12 +20,14 @@ export function MeetingsView({
   employees,
   canCreate,
   overdueCount,
+  attachmentsOn = false,
 }: {
   meetings: MeetingRecord[];
   followups: FollowupRecord[];
   employees: EmployeeRecord[];
   canCreate: boolean;
   overdueCount: number;
+  attachmentsOn?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -204,6 +206,7 @@ export function MeetingsView({
         open={creating}
         employees={employees}
         onClose={() => setCreating(false)}
+        attachmentsOn={attachmentsOn}
       />
     </>
   );

@@ -8,6 +8,7 @@ import {
 import { listFeedbackForEmployee } from "@/repositories/feedback";
 import { listFollowupsForEmployee } from "@/repositories/followups";
 import { listMeetingsForEmployee } from "@/repositories/meetings";
+import { withAttachments } from "@/lib/attachments-server";
 import { EmployeesView } from "./components/EmployeesView";
 
 export default async function EmployeesPage({
@@ -22,9 +23,9 @@ export default async function EmployeesPage({
   const [departments, titles, meetings, feedback, followups] = await Promise.all([
     listDepartments(),
     listTitles(),
-    code ? listMeetingsForEmployee(code) : Promise.resolve([]),
-    code ? listFeedbackForEmployee(code) : Promise.resolve([]),
-    code ? listFollowupsForEmployee(code) : Promise.resolve([]),
+    code ? listMeetingsForEmployee(code).then((r) => withAttachments("meeting", r)) : Promise.resolve([]),
+    code ? listFeedbackForEmployee(code).then((r) => withAttachments("feedback", r)) : Promise.resolve([]),
+    code ? listFollowupsForEmployee(code).then((r) => withAttachments("followup", r)) : Promise.resolve([]),
   ]);
 
   return (

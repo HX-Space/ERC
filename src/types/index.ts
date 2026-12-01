@@ -1,3 +1,5 @@
+import type { AttachmentView } from "@/lib/attachments";
+
 export type UserRole = "ADMIN" | "ER" | "HR" | "MANAGER";
 
 export type EmployeeStatus = "Active" | "Inactive";
@@ -75,6 +77,7 @@ export interface MeetingRecord {
   aiSummary: string;
   employeeCodes: string[];
   employeeNames?: string[];
+  attachments?: AttachmentView[];
 }
 
 export interface FollowupRecord {
@@ -88,6 +91,7 @@ export interface FollowupRecord {
   closedAt: string | null;
   employeeCodes: string[];
   employeeNames?: string[];
+  attachments?: AttachmentView[];
 }
 
 export interface FeedbackAiSummary {
@@ -111,6 +115,7 @@ export interface ManagerFeedbackRecord {
   feedbackDate: string;
   employeeName?: string;
   employeeTitle?: string;
+  attachments?: AttachmentView[];
 }
 
 export interface CreateMeetingInput {

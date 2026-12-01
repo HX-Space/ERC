@@ -168,6 +168,9 @@ All configuration comes from environment variables: `.env.local` locally, **Proj
 | `NEXT_PUBLIC_APP_TIMEZONE` | no | Organisation timezone for “today” and due dates, default `Africa/Cairo` |
 | `DATABASE_POOL_MAX` | no | Connections per server instance (default 3 on Vercel, 10 locally) |
 | `ALLOW_REMOTE_DB` | no | Local only: allow `next dev` to use a non-local database |
+| `CLOUDINARY_CLOUD_NAME` | no | Cloudinary cloud name. With the two below, turns on file attachments |
+| `CLOUDINARY_API_KEY` | no | Cloudinary API key |
+| `CLOUDINARY_API_SECRET` | no | Cloudinary API secret (server only, never sent to the browser) |
 
 ### Initial SQL
 
@@ -180,6 +183,15 @@ psql "<connection-url>" -v ON_ERROR_STOP=1 --single-transaction -f db/migrations
 ```
 
 Running it a second time stops at the first statement and changes nothing. The `employee_relations_ai_cache` table at its end is optional: without it, AI answers are simply not cached.
+
+### Attachments (Cloudinary)
+
+`db/migrations/002_attachments.sql` adds one table, `employee_relations_attachments`, and one index. It only creates; run it once the same way as `001_init.sql`. Attachments appear in the app only when this table exists **and** the three `CLOUDINARY_*` variables are set; otherwise the attach buttons are hidden and nothing else changes.
+
+- Where: meeting records, closing a follow-up (proof), and manager feedback (recorded voice notes are kept as audio).
+- Files: PDF, Word, Excel, PNG/JPG, MP3/M4A/WAV/WebM/OGG, up to 25 MB each, 5 per save.
+- Storage: the browser uploads straight to Cloudinary with a short-lived signature from the server, into the `erc` folder as **private** files (no public URL). On save the server looks each file up in Cloudinary to confirm its real type and size before linking it.
+- Opening: `/api/attachments/[id]` checks the viewer's role (ERC, HR and admins: all; managers: their own team's feedback only) and redirects to a Cloudinary link that expires after 5 minutes.
 
 ### Scripts
 

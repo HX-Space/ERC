@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
@@ -8,6 +8,9 @@ import { useLang, useT } from "@/components/i18n/lang";
 import { formatDate } from "@/lib/format";
 import { isOverdue } from "@/lib/followups";
 import type { FollowupRecord } from "@/types";
+import { AttachmentPicker } from "@/components/ui/attachments";
+import { discardUploadAction } from "@/app/actions/attachments";
+import type { PendingAttachment } from "@/lib/attachments";
 
 export function CloseFollowupDialog({
   followup,
@@ -15,30 +18,42 @@ export function CloseFollowupDialog({
   pending,
   onClose,
   onConfirm,
+  attachmentsOn = false,
 }: {
   followup: FollowupRecord | null;
   open: boolean;
   pending?: boolean;
   onClose: () => void;
-  onConfirm: (note: string) => void;
+  onConfirm: (note: string, attachments: PendingAttachment[]) => void;
+  attachmentsOn?: boolean;
 }) {
   const t = useT();
   const uiLang = useLang();
   const fmtDate = (iso: string | null | undefined) => formatDate(iso, uiLang);
   const [note, setNote] = useState("");
+  const [files, setFiles] = useState<PendingAttachment[]>([]);
 
   useEffect(() => {
-    if (open) setNote("");
+    if (open) {
+      setNote("");
+      setFiles([]);
+    }
   }, [open, followup?.id]);
+
+  // Cancelled: remove files uploaded for this close that was not saved.
+  const cancel = useCallback(() => {
+    files.forEach((f) => void discardUploadAction(f.publicId, f.resourceType));
+    onClose();
+  }, [files, onClose]);
 
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") cancel();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, cancel]);
 
   return (
     <AnimatePresence>
@@ -51,7 +66,7 @@ export function CloseFollowupDialog({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={onClose}
+            onClick={cancel}
           />
           <motion.div
             role="dialog"
@@ -112,11 +127,22 @@ export function CloseFollowupDialog({
               />
             </label>
 
+            {attachmentsOn ? (
+              <div className="mt-4">
+                <AttachmentPicker
+                  owner="followup"
+                  value={files}
+                  onChange={setFiles}
+                  label={t("Attach proof", "إرفاق إثبات")}
+                />
+              </div>
+            ) : null}
+
             <div className="mt-5 flex justify-end gap-2">
               <Button
                 variant="ghost"
                 aria-label={t("Cancel closing follow-up", "إلغاء إغلاق المتابعة")}
-                onClick={onClose}
+                onClick={cancel}
                 disabled={pending}
               >
                 {t("Cancel", "إلغاء")}
@@ -127,7 +153,7 @@ export function CloseFollowupDialog({
                   `Confirm close ${followup.id}`,
                   `تأكيد إغلاق ${followup.id}`,
                 )}
-                onClick={() => onConfirm(note)}
+                onClick={() => onConfirm(note, files)}
                 disabled={pending}
               >
                 {pending ? t("Closing…", "جارٍ الإغلاق…") : t("Mark closed", "تحديد كمغلقة")}

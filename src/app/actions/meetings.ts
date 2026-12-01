@@ -7,6 +7,8 @@ import { canCreateMeetings } from "@/lib/rbac";
 import { createMeeting } from "@/repositories/meetings";
 import { htmlToText } from "@/lib/rich-text";
 import { cleanRichText } from "@/lib/rich-text-server";
+import type { PendingAttachment } from "@/lib/attachments";
+import { linkAttachments } from "@/lib/attachments-server";
 import type { CreateMeetingInput, MeetingChannel, MeetingType, PulseScores } from "@/types";
 
 export async function createMeetingAction(input: {
@@ -26,6 +28,7 @@ export async function createMeetingAction(input: {
   pulseNote: string;
   aiSummary: string;
   followups: Array<{ item: string; targetDate: string }>;
+  attachments?: PendingAttachment[];
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const t = await getT();
   const session = await auth();
@@ -49,13 +52,15 @@ export async function createMeetingAction(input: {
     return { ok: false, error: t("Write at least one outcome before saving.", "اكتب نتيجة واحدة على الأقل قبل الحفظ.") };
   }
 
+  const { attachments, ...rest } = input;
   const payload: CreateMeetingInput = {
-    ...input,
+    ...rest,
     ...clean,
     createdBy: session.user.id,
   };
 
   const meeting = await createMeeting(payload);
+  await linkAttachments("meeting", meeting.id, attachments, session.user.id);
   revalidatePath("/meetings");
   revalidatePath("/follow-ups");
   revalidatePath("/employees");

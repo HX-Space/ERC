@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { FEEDBACK_CYCLE } from "@/lib/constants";
 import { listEmployees, listManagers } from "@/repositories/employees";
 import { listFeedbackForManager } from "@/repositories/feedback";
+import { attachmentsEnabled, withAttachments } from "@/lib/attachments-server";
 import { FeedbackView } from "./components/FeedbackView";
 
 export default async function FeedbackPage({
@@ -18,11 +19,12 @@ export default async function FeedbackPage({
       ? params.mgr || session!.user.managerCode || managers[0]?.code || ""
       : session!.user.managerCode || "";
 
-  const [team, feedback] = await Promise.all([
+  const [team, feedback, attachmentsOn] = await Promise.all([
     listEmployees({ managerCode, status: "Active" }),
     managerCode
-      ? listFeedbackForManager(managerCode, FEEDBACK_CYCLE)
+      ? listFeedbackForManager(managerCode, FEEDBACK_CYCLE).then((r) => withAttachments("feedback", r))
       : Promise.resolve([]),
+    attachmentsEnabled(),
   ]);
 
   const manager = managers.find((m) => m.code === managerCode) ?? null;
@@ -35,6 +37,7 @@ export default async function FeedbackPage({
       feedback={feedback}
       isAdmin={session!.user.role === "ADMIN"}
       cycle={FEEDBACK_CYCLE}
+      attachmentsOn={attachmentsOn}
     />
   );
 }

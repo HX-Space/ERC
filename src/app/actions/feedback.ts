@@ -7,6 +7,8 @@ import { getT } from "@/lib/i18n-server";
 import { getEmployee } from "@/repositories/employees";
 import { getLatestFeedback, upsertFeedback } from "@/repositories/feedback";
 import type { FeedbackAiSummary, FeedbackMode, FeedbackStatus } from "@/types";
+import type { PendingAttachment } from "@/lib/attachments";
+import { linkAttachments } from "@/lib/attachments-server";
 
 export async function saveFeedbackAction(input: {
   employeeCode: string;
@@ -18,6 +20,7 @@ export async function saveFeedbackAction(input: {
   status: FeedbackStatus;
   aiSummary: FeedbackAiSummary | null;
   existingId?: string;
+  attachments?: PendingAttachment[];
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const t = await getT();
   const session = await auth();
@@ -64,11 +67,13 @@ export async function saveFeedbackAction(input: {
     return { ok: false, error: t("Add feedback text before saving.", "أضف نص الملاحظات قبل الحفظ.") };
   }
 
-  await upsertFeedback({
-    ...input,
+  const { attachments, ...fields } = input;
+  const saved = await upsertFeedback({
+    ...fields,
     managerCode,
     cycle: FEEDBACK_CYCLE,
   });
+  await linkAttachments("feedback", saved.id, attachments, session.user.id);
 
   revalidatePath("/feedback");
   revalidatePath("/employees");
