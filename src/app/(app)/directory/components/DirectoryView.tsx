@@ -2,19 +2,21 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Upload, UserPlus } from "lucide-react";
+import { Plus, RefreshCw, Upload, UserPlus } from "lucide-react";
 import {
   importDirectoryAction,
   saveEmployeeAction,
   saveManagerAction,
   setEmployeeStatusAction,
 } from "@/app/actions/directory";
+import { syncEmployeesFromHrxAction } from "@/app/actions/hrx";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { Panel, PanelHeader } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
 import { useToast } from "@/components/ui/toast";
-import { useT } from "@/components/i18n/lang";
+import { useLang, useT } from "@/components/i18n/lang";
+import { localeFor } from "@/lib/i18n";
 import type { EmployeeRecord, ManagerRecord } from "@/types";
 
 type Sheet = "import" | "manager" | "employee" | null;
@@ -41,15 +43,21 @@ export function DirectoryView({
   employees,
   managers,
   isAdmin,
+  hrxOn = false,
+  lastSync = null,
 }: {
   employees: EmployeeRecord[];
   managers: ManagerRecord[];
   isAdmin: boolean;
+  hrxOn?: boolean;
+  lastSync?: string | null;
 }) {
   const router = useRouter();
   const { toast } = useToast();
   const t = useT();
+  const lang = useLang();
   const [sheet, setSheet] = useState<Sheet>(null);
+  const [syncing, setSyncing] = useState<"" | "sync" | "full">("");
   const [busy, setBusy] = useState(false);
   const [csv, setCsv] = useState("");
   const [mgr, setMgr] = useState({ code: "", name: "", title: "" });
@@ -86,6 +94,18 @@ export function DirectoryView({
     return true;
   }
 
+  async function syncHrx(full: boolean) {
+    setSyncing(full ? "full" : "sync");
+    const result = await syncEmployeesFromHrxAction({ full });
+    setSyncing("");
+    toast(result.ok ? result.message : result.error);
+    if (result.ok) router.refresh();
+  }
+
+  const lastSyncLabel = lastSync
+    ? new Date(lastSync).toLocaleString(localeFor(lang), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+    : null;
+
   const statusLabel = (s: string) => (s === "Active" ? t("Active", "نشط") : t("Inactive", "غير نشط"));
 
   return (
@@ -99,9 +119,38 @@ export function DirectoryView({
               `${employees.length} موظف · ${managers.length} مدير. رمز الموظف هو المفتاح الدائم المستخدم في الاجتماعات والملاحظات.`,
             )}
           </p>
+          {isAdmin && hrxOn ? (
+            <p className="mt-1 text-[12px]">
+              {lastSyncLabel
+                ? t(`Last synced from HRX: ${lastSyncLabel}`, `آخر مزامنة من HRX: ${lastSyncLabel}`)
+                : t("Not synced from HRX yet.", "لم تتم المزامنة من HRX بعد.")}
+            </p>
+          ) : null}
         </div>
         {isAdmin ? (
           <div className="flex flex-wrap gap-2">
+            {hrxOn ? (
+              <>
+                <Button
+                  aria-label={t("Sync employees from HRX", "مزامنة الموظفين من HRX")}
+                  title={t("Pull new and changed employees from HRX", "جلب الموظفين الجدد والمعدَّلين من HRX")}
+                  disabled={Boolean(syncing)}
+                  onClick={() => syncHrx(false)}
+                >
+                  <RefreshCw className={syncing === "sync" ? "animate-spin" : ""} />
+                  {syncing === "sync" ? t("Syncing…", "جارٍ المزامنة…") : t("Sync from HRX", "مزامنة من HRX")}
+                </Button>
+                <Button
+                  variant="ghost"
+                  aria-label={t("Full resync from HRX", "إعادة مزامنة كاملة من HRX")}
+                  title={t("Pull every employee from HRX again", "جلب جميع الموظفين من HRX مرة أخرى")}
+                  disabled={Boolean(syncing)}
+                  onClick={() => syncHrx(true)}
+                >
+                  {syncing === "full" ? t("Syncing…", "جارٍ المزامنة…") : t("Full resync", "مزامنة كاملة")}
+                </Button>
+              </>
+            ) : null}
             <Button
               aria-label={t("Import directory from CSV", "استيراد الدليل من ملف CSV")}
               onClick={() => setSheet("import")}

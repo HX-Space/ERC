@@ -171,6 +171,9 @@ All configuration comes from environment variables: `.env.local` locally, **Proj
 | `CLOUDINARY_CLOUD_NAME` | no | Cloudinary cloud name. With the two below, turns on file attachments |
 | `CLOUDINARY_API_KEY` | no | Cloudinary API key |
 | `CLOUDINARY_API_SECRET` | no | Cloudinary API secret (server only, never sent to the browser) |
+| `HRX_API_BASE_URL` | no | HRX origin for the employee sync, e.g. `https://hrx.example.com/public` (no trailing slash) |
+| `HRX_API_USERNAME` | no | HRX integration username (HTTP Basic). With the base URL and secret, turns on the Sync buttons |
+| `HRX_API_SECRET` | no | HRX integration secret (server only) |
 
 ### Initial SQL
 
@@ -183,6 +186,16 @@ psql "<connection-url>" -v ON_ERROR_STOP=1 --single-transaction -f db/migrations
 ```
 
 Running it a second time stops at the first statement and changes nothing. The `employee_relations_ai_cache` table at its end is optional: without it, AI answers are simply not cached.
+
+### HRX employee sync
+
+Employees can be pulled from the client's HRX system (`GET {HRX_API_BASE_URL}/api/v1/integrations/employees`, HTTP Basic auth). Pages always read ERC's own tables; HRX is called **only** when someone presses a sync button, never on page loads or navigation.
+
+- **Directory → Sync from HRX** (admins): pulls employees changed since the last sync (`updated_since` cursor from `meta.generated_at`); the first run, or **Full resync**, pulls everyone. Follows `pagination.next_page_url` page by page.
+- **History → Sync profile** (admins and ERCs): refreshes the selected employee by `employee_code`.
+- Employees and their managers are upserted with the same transaction as the CSV import; nothing is deleted. Anyone not `active` in HRX becomes **Inactive** (their history stays). Employees without a manager go under `HRX-UNASSIGNED`.
+- `db/migrations/003_hrx_sync.sql` creates `employee_relations_sync_state` (last sync time and cursor). Without it, sync still works but always pulls everyone.
+- HRX accepts requests only from **allowlisted source IPs**. On Vercel that needs a fixed outbound IP (Vercel Static IPs) on the HRX allowlist; otherwise HRX answers 403 and the app says so.
 
 ### Attachments (Cloudinary)
 

@@ -17,6 +17,10 @@ import type {
   MeetingRecord,
 } from "@/types";
 import { PulseStats } from "./PulseStats";
+import { RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
+import { syncEmployeeFromHrxAction } from "@/app/actions/hrx";
 
 export function EmployeesView({
   employees,
@@ -26,6 +30,7 @@ export function EmployeesView({
   meetings,
   feedback,
   followups,
+  canSyncProfile = false,
 }: {
   employees: EmployeeRecord[];
   departments: string[];
@@ -35,9 +40,12 @@ export function EmployeesView({
   feedback: ManagerFeedbackRecord[];
   followups: FollowupRecord[];
   canClose: boolean;
+  canSyncProfile?: boolean;
 }) {
   const router = useRouter();
   const t = useT();
+  const { toast } = useToast();
+  const [syncing, setSyncing] = useState(false);
   const uiLang = useLang();
   const fmtDate = (iso: string | null | undefined) => formatDate(iso, uiLang);
   const lang = useLang();
@@ -185,10 +193,29 @@ export function EmployeesView({
         <div className="space-y-4 min-w-0">
           <Panel>
             <PanelBody>
-              <h2 className="text-xl">
-                {selected.name}{" "}
-                <span className="mono text-base text-faint">{selected.code}</span>
-              </h2>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <h2 className="text-xl">
+                  {selected.name}{" "}
+                  <span className="mono text-base text-faint">{selected.code}</span>
+                </h2>
+                {canSyncProfile ? (
+                  <Button
+                    size="sm"
+                    aria-label={t(`Sync ${selected.name}'s profile from HRX`, `مزامنة ملف ${selected.name} من HRX`)}
+                    disabled={syncing}
+                    onClick={async () => {
+                      setSyncing(true);
+                      const result = await syncEmployeeFromHrxAction(selected.code);
+                      setSyncing(false);
+                      toast(result.ok ? result.message : result.error);
+                      if (result.ok) router.refresh();
+                    }}
+                  >
+                    <RefreshCw className={`size-3.5 ${syncing ? "animate-spin" : ""}`} />
+                    {syncing ? t("Syncing…", "جارٍ المزامنة…") : t("Sync profile", "مزامنة الملف")}
+                  </Button>
+                ) : null}
+              </div>
               <div className="mt-1 font-medium">{selected.title}</div>
               <div className="text-muted">
                 {selected.department} · {selected.unit} · {selected.team} ·

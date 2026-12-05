@@ -9,6 +9,7 @@ import { listFeedbackForEmployee } from "@/repositories/feedback";
 import { listFollowupsForEmployee } from "@/repositories/followups";
 import { listMeetingsForEmployee } from "@/repositories/meetings";
 import { withAttachments } from "@/lib/attachments-server";
+import { hrxEnabled } from "@/lib/hrx-server";
 import { EmployeesView } from "./components/EmployeesView";
 
 export default async function EmployeesPage({
@@ -38,6 +39,7 @@ export default async function EmployeesPage({
       feedback={feedback}
       followups={followups}
       canClose={canCloseFollowups(session!.user.role)}
+      canSyncProfile={hrxEnabled() && ["ADMIN", "ER"].includes(session!.user.role)}
     />
   );
 }
