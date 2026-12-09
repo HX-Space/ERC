@@ -18,7 +18,7 @@ import type { UserRole } from "@/types";
 
 /** Shown on the login page; `code` says why sign-in failed. */
 export class SignInError extends CredentialsSignin {
-  constructor(code: "invalid" | "no_access" | "hrx_down" | "launch") {
+  constructor(code: "invalid" | "no_access" | "hrx_down" | "hrx_config" | "launch") {
     super();
     this.code = code;
   }
@@ -139,7 +139,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           if (error instanceof SignInError) throw error;
           const kind = error instanceof HrxError ? error.kind : "unavailable";
           reason = new SignInError(
-            kind === "forbidden" ? "no_access" : kind === "unavailable" || kind === "bad_response" ? "hrx_down" : "invalid",
+            kind === "forbidden"
+              ? "no_access"
+              : kind === "not_found"
+                ? "hrx_config"
+                : kind === "unavailable" || kind === "bad_response"
+                  ? "hrx_down"
+                  : "invalid",
           );
         }
         // Break-glass: a local administrator can still sign in when HRX refuses or is down.

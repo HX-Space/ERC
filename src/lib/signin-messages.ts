@@ -10,6 +10,11 @@ export function signInMessage(code: string | undefined, t: T): string {
       );
     case "hrx_down":
       return t("HRX ERP is not reachable right now. Try again shortly.", "تعذر الوصول إلى HRX ERP حالياً. حاول مرة أخرى بعد قليل.");
+    case "hrx_config":
+      return t(
+        "ERC could not find the HRX sign-in service. Ask your administrator to check the HRX connection settings.",
+        "تعذر على ERC العثور على خدمة تسجيل الدخول في HRX. اطلب من المسؤول التحقق من إعدادات الاتصال بـ HRX.",
+      );
     case "launch":
       return t(
         "Your HRX session could not be verified. Open ERC again from HRX, or sign in below.",

@@ -52,10 +52,12 @@ async function call(
   const url = pathOrUrl.startsWith("http") ? pathOrUrl : `${cfg.base}${pathOrUrl}`;
   // Never send credentials or tokens to another host (e.g. a pagination link pointing elsewhere).
   if (new URL(url).origin !== new URL(cfg.base).origin) throw new HrxError("bad_response");
+  const method = opts.method ?? "GET";
+  const where = `${method} ${new URL(url).pathname}`; // never the query, credentials or token
   let res: Response;
   try {
     res = await fetch(url, {
-      method: opts.method ?? "GET",
+      method,
       headers: {
         Authorization: opts.bearer ? `Bearer ${opts.bearer}` : cfg.basic,
         Accept: "application/json",
@@ -66,8 +68,17 @@ async function call(
       redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-  } catch {
+  } catch (error) {
+    console.warn(`[hrx] ${where} -> no response (${error instanceof Error ? error.name : "error"})`);
     throw new HrxError("unavailable");
+  }
+  if (!res.ok) {
+    // HRX's own error text (e.g. "Invalid integration credentials.") tells the causes apart.
+    const detail = await res
+      .json()
+      .then((b: Json) => str(b.message ?? b.error).slice(0, 200))
+      .catch(() => "");
+    console.warn(`[hrx] ${where} -> ${res.status}${detail ? ` "${detail}"` : ""}`);
   }
   if (res.status === 401) throw new HrxError("auth");
   if (res.status === 403) throw new HrxError("forbidden");
@@ -77,8 +88,17 @@ async function call(
   try {
     return (await res.json()) as Json;
   } catch {
+    console.warn(`[hrx] ${where} -> ${res.status} but the body is not JSON`);
     throw new HrxError("bad_response");
   }
+}
+
+/** Logs which fields a response had (names only, never values) when ERC cannot read it. */
+function logShape(where: string, data: Json) {
+  const keys = (o: unknown) => Object.keys(obj(o) ?? {}).join(",");
+  console.warn(
+    `[hrx] ${where}: unexpected response. data keys: ${keys(data)} | employee keys: ${keys(data.employee)} | authorization keys: ${keys(data.authorization)}`,
+  );
 }
 
 /* ---------- Small readers (HRX response bodies are tolerated in a few shapes) ---------- */
@@ -196,7 +216,10 @@ export async function hrxLogin(username: string, password: string): Promise<HrxS
   const token = str(data.access_token ?? data.token);
   const identity = parseIdentity(data, username);
   const authorization = parseAuthorization(data);
-  if (!token || !identity || !authorization) throw new HrxError("bad_response");
+  if (!token || !identity || !authorization) {
+    logShape("POST /api/v1/erc/login", data);
+    throw new HrxError("bad_response");
+  }
   return { token, identity, authorization };
 }
 
@@ -205,7 +228,10 @@ export async function hrxPermissions(token: string): Promise<{ identity: HrxIden
   const body = await call("/api/v1/erc/permissions", { bearer: token });
   const data = obj(body.data) ?? body;
   const authorization = parseAuthorization(data);
-  if (!authorization) throw new HrxError("bad_response");
+  if (!authorization) {
+    logShape("GET /api/v1/erc/permissions", data);
+    throw new HrxError("bad_response");
+  }
   return { identity: parseIdentity(data), authorization };
 }
 
