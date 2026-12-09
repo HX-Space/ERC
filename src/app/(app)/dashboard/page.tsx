@@ -1,5 +1,5 @@
 import { requireView } from "@/lib/session";
-import { canAccessView, canCreateMeetings } from "@/lib/rbac";
+import { can, canAccessView } from "@/lib/rbac";
 import { FEEDBACK_CYCLE } from "@/lib/constants";
 import { buildAnalytics } from "@/lib/analytics";
 import { avgPulse } from "@/lib/pulse";
@@ -106,10 +106,10 @@ export default async function DashboardPage() {
     totalMeetings: meetings.length,
     feedback,
     cycle: FEEDBACK_CYCLE,
-    canCreate: canCreateMeetings(user.role),
-    canAnalytics: canAccessView(user.role, "analytics"),
-    canFeedback: canAccessView(user.role, "feedback"),
-    canMeetings: canAccessView(user.role, "meetings"),
+    canCreate: can(user, "erc.meetings.create"),
+    canAnalytics: canAccessView(user, "analytics"),
+    canFeedback: canAccessView(user, "feedback"),
+    canMeetings: canAccessView(user, "meetings"),
   };
 
   return <DashboardView data={data} />;

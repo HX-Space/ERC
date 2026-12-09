@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { canAccessView } from "@/lib/rbac";
 import { aiConfig, transcribe } from "@/lib/ai-server";
 import { getT } from "@/lib/i18n-server";
 
@@ -10,8 +11,7 @@ const MAX_BYTES = 4 * 1024 * 1024; // Vercel's request body limit is 4.5 MB.
 export async function POST(request: Request) {
   const t = await getT();
   const session = await auth();
-  const role = session?.user?.role;
-  if (role !== "MANAGER" && role !== "ADMIN") {
+  if (!session?.user || !canAccessView(session.user, "feedback")) {
     return NextResponse.json(
       { error: t("Only managers can transcribe voice notes.", "يقتصر تفريغ الملاحظات الصوتية على المديرين.") },
       { status: 403 },

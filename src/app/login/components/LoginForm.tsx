@@ -8,23 +8,22 @@ import { Button } from "@/components/ui/button";
 const field =
   "h-10 rounded-[6px] border border-line-2 bg-surface px-3 text-[14px] text-ink outline-none transition-[border-color,box-shadow] duration-150 focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--accent)_16%,transparent)]";
 
-export function LoginForm() {
+export function LoginForm({ hrxOn = false, initialError = null }: { hrxOn?: boolean; initialError?: string | null }) {
   const t = useT();
   const [state, formAction, pending] = useActionState(loginAction, undefined);
-  const errorText =
-    state?.error === "Invalid email or password."
-      ? t("Invalid email or password.", "البريد الإلكتروني أو كلمة المرور غير صحيحين.")
-      : state?.error;
+  const errorText = state?.error ?? initialError;
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
       <label className="flex flex-col gap-2">
-        <span className="text-[14px] font-medium">{t("Email", "البريد الإلكتروني")}</span>
+        <span className="text-[14px] font-medium">
+          {hrxOn ? t("Work email or employee code", "البريد الإلكتروني للعمل أو رمز الموظف") : t("Email", "البريد الإلكتروني")}
+        </span>
         <input
           name="email"
-          type="email"
+          type={hrxOn ? "text" : "email"}
           required
-          autoComplete="email"
+          autoComplete="username"
           placeholder="name@company.com"
           dir="ltr"
           className={field}
@@ -41,7 +40,7 @@ export function LoginForm() {
           className={field}
         />
       </label>
-      {state?.error ? (
+      {errorText ? (
         <p
           className="rounded-[6px] bg-[#ffedea] px-3 py-2 text-[13px] text-[#831c1e]"
           role="alert"

@@ -144,4 +144,5 @@ export interface SessionUser {
   name: string;
   role: UserRole;
   managerCode: string | null;
+  permissions: string[];
 }

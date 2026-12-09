@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { can } from "@/lib/rbac";
 import { query } from "@/lib/db";
 import { getAttachment, signedDownloadUrl } from "@/lib/attachments-server";
 
@@ -14,9 +15,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const a = await getAttachment(id);
   if (!a) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
-  // ERC, HR and admins can open every attachment; managers only their own team's feedback files.
-  let allowed = user.role === "ADMIN" || user.role === "ER" || user.role === "HR";
-  if (!allowed && user.role === "MANAGER" && a.owner_type === "feedback" && user.managerCode) {
+  // view_all opens every attachment; feedback holders only their own team's feedback files.
+  let allowed = can(user, "erc.attachments.view_all");
+  if (!allowed && a.owner_type === "feedback" && can(user, "erc.feedback.any_team")) allowed = true;
+  if (!allowed && a.owner_type === "feedback" && can(user, "erc.feedback.own_team") && user.managerCode) {
     const { rows } = await query<{ manager_code: string }>(
       `SELECT manager_code FROM employee_relations_manager_feedback WHERE id = $1`,
       [a.owner_id],

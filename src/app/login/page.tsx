@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { BrandMark } from "@/components/shell/app-sidebar";
 import { LangToggle } from "@/components/i18n/lang";
 import { getT } from "@/lib/i18n-server";
+import { hrxEnabled } from "@/lib/hrx-server";
+import { signInMessage } from "@/lib/signin-messages";
 import { countUsers } from "@/repositories/users";
 import { LoginForm } from "./components/LoginForm";
 
@@ -34,10 +36,13 @@ const MODULES = [
   ],
 ] as const;
 
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   // A fresh database has no accounts yet: send the first visitor to setup.
   if ((await countUsers()) === 0) redirect("/setup");
   const t = await getT();
+  const hrxOn = hrxEnabled();
+  const { error } = await searchParams;
+  const launchError = error ? signInMessage(error, t) : null;
 
   return (
     <main className="login-shell grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -53,13 +58,18 @@ export default async function LoginPage() {
         <div className="my-auto w-full max-w-[360px] self-center py-12">
           <h1 className="text-[22px] leading-7 font-semibold">{t("Sign in", "تسجيل الدخول")}</h1>
           <p className="mt-1 text-[14px] text-muted">
-            {t(
-              "Use your organisation email and password.",
-              "استخدم البريد الإلكتروني وكلمة المرور الخاصين بالمؤسسة.",
-            )}
+            {hrxOn
+              ? t(
+                  "Use your HRX ERP account: work email or employee code, and your HRX password.",
+                  "استخدم حسابك في HRX ERP: البريد الإلكتروني للعمل أو رمز الموظف، وكلمة مرور HRX.",
+                )
+              : t(
+                  "Use your organisation email and password.",
+                  "استخدم البريد الإلكتروني وكلمة المرور الخاصين بالمؤسسة.",
+                )}
           </p>
           <div className="mt-7">
-            <LoginForm />
+            <LoginForm hrxOn={hrxOn} initialError={launchError} />
           </div>
         </div>
 

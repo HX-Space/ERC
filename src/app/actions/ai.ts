@@ -2,7 +2,7 @@
 
 import { auth } from "@/lib/auth";
 import { getT } from "@/lib/i18n-server";
-import { canAccessView, canCreateMeetings } from "@/lib/rbac";
+import { can, canAccessView } from "@/lib/rbac";
 import {
   analyticsInsights,
   feedbackSummary,
@@ -25,7 +25,7 @@ export async function assistMeetingAction(
 ): Promise<({ ok: true } & MeetingAiAssist & AiMeta) | Fail> {
   const t = await getT();
   const session = await auth();
-  if (!session?.user || !canCreateMeetings(session.user.role)) {
+  if (!session?.user || !can(session.user, "erc.meetings.create")) {
     return {
       ok: false,
       error: t(
@@ -69,8 +69,7 @@ export async function organizeFeedbackAction(
 ): Promise<({ ok: true; summary: FeedbackAiSummary } & AiMeta) | Fail> {
   const t = await getT();
   const session = await auth();
-  const role = session?.user?.role;
-  if (role !== "MANAGER" && role !== "ADMIN") {
+  if (!session?.user || !canAccessView(session.user, "feedback")) {
     return { ok: false, error: t("Only managers can organise feedback.", "يقتصر تنظيم الملاحظات على المديرين.") };
   }
   if (!body.trim()) return { ok: false, error: t("Add feedback text first.", "أضف نص الملاحظات أولاً.") };
@@ -82,7 +81,7 @@ export async function analyticsInsightsAction(
 ): Promise<({ ok: true; insights: AnalyticsInsights } & AiMeta) | Fail> {
   const t = await getT();
   const session = await auth();
-  if (!session?.user || !canAccessView(session.user.role, "analytics")) {
+  if (!session?.user || !canAccessView(session.user, "analytics")) {
     return { ok: false, error: t("Analytics access required.", "تتطلب صلاحية الوصول إلى التحليلات.") };
   }
   const wanted = new Set(meetingIds);

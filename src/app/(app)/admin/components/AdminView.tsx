@@ -8,6 +8,7 @@ import {
   setUserActiveAction,
   updateUserRoleAction,
 } from "@/app/actions/admin";
+import { syncUsersFromHrxAction } from "@/app/actions/hrx";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
@@ -15,6 +16,8 @@ import { Pill } from "@/components/ui/pill";
 import { useToast } from "@/components/ui/toast";
 import { useLang, useT } from "@/components/i18n/lang";
 import { ROLE_LABELS, ROLE_LABELS_AR } from "@/lib/constants";
+import { APP_TIMEZONE } from "@/lib/format";
+import { localeFor } from "@/lib/i18n";
 import type { ManagerRecord, UserRecord, UserRole } from "@/types";
 
 const ROLES: UserRole[] = ["ADMIN", "ER", "HR", "MANAGER"];
@@ -22,9 +25,13 @@ const ROLES: UserRole[] = ["ADMIN", "ER", "HR", "MANAGER"];
 export function AdminView({
   users,
   managers,
+  hrxOn = false,
+  lastSync = null,
 }: {
   users: UserRecord[];
   managers: ManagerRecord[];
+  hrxOn?: boolean;
+  lastSync?: string | null;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -39,6 +46,15 @@ export function AdminView({
   const [resetting, setResetting] = useState<UserRecord | null>(null);
   const [newPassword, setNewPassword] = useState("");
   const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+
+  async function syncUsers() {
+    setSyncing(true);
+    const result = await syncUsersFromHrxAction();
+    setSyncing(false);
+    toast(result.ok ? result.message : result.error);
+    if (result.ok) router.refresh();
+  }
 
   function closeReset() {
     setResetting(null);
@@ -83,7 +99,31 @@ export function AdminView({
         <div>
           <h1>{t("Admin", "الإدارة")}</h1>
           <p>{t("Users, roles, and access across the workspace.", "المستخدمون والأدوار والصلاحيات في مساحة العمل.")}</p>
+          {hrxOn ? (
+            <p className="mt-1 text-[12px]">
+              {t(
+                "HRX ERP decides who can use ERC and with which role. Accounts created here are local break-glass logins (admins only while HRX is connected).",
+                "يحدد HRX ERP من يستخدم ERC وبأي دور. الحسابات المُنشأة هنا حسابات محلية للطوارئ (للمسؤولين فقط أثناء الاتصال بـ HRX).",
+              )}{" "}
+              {lastSync
+                ? t(
+                    `Users last synced from HRX: ${new Date(lastSync).toLocaleString(localeFor(lang), { timeZone: APP_TIMEZONE })}`,
+                    `آخر مزامنة للمستخدمين من HRX: ${new Date(lastSync).toLocaleString(localeFor(lang), { timeZone: APP_TIMEZONE })}`,
+                  )
+                : t("Users not synced from HRX yet.", "لم تتم مزامنة المستخدمين من HRX بعد.")}
+            </p>
+          ) : null}
         </div>
+        {hrxOn ? (
+          <Button
+            aria-label={t("Sync users from HRX", "مزامنة المستخدمين من HRX")}
+            title={t("Pull who may use ERC, with role and permissions, from HRX", "جلب من يحق له استخدام ERC وأدوارهم وصلاحياتهم من HRX")}
+            disabled={syncing}
+            onClick={syncUsers}
+          >
+            {syncing ? t("Syncing…", "جارٍ المزامنة…") : t("Sync users from HRX", "مزامنة المستخدمين من HRX")}
+          </Button>
+        ) : null}
       </header>
 
       <Panel>

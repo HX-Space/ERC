@@ -1,0 +1,143 @@
+{
+  "title": "ERC (Employee Relations) roles and permissions, for HRX ERP integration",
+  "version": "1.0",
+  "date": "2026-12-07",
+  "purpose": "Today ERC keeps its own user list and an admin assigns each user one role by hand. We want HRX ERP to become the source of truth: HRX tells ERC which employees may use ERC, with which role (and, optionally, which permissions), and ERC applies it at sign-in and on sync. This file lists every role and permission ERC enforces today, so HRX can map its own roles/groups onto them and send them back in the format at the end of this file.",
+
+  "roles": [
+    {
+      "key": "ADMIN",
+      "name": "Administrator",
+      "name_ar": "مسؤول النظام",
+      "description": "Full access. Manages the employee directory, users, HRX sync, and can view or act for any manager's team.",
+      "home_page": "/dashboard",
+      "needs_manager_code": false
+    },
+    {
+      "key": "ER",
+      "name": "ERC (Employee Relations Coordinator)",
+      "name_ar": "ERC",
+      "description": "Runs employee-relations casework: records meetings, raises and closes follow-ups, views employee history and the directory.",
+      "home_page": "/dashboard",
+      "needs_manager_code": false
+    },
+    {
+      "key": "HR",
+      "name": "HR / Management",
+      "name_ar": "الموارد البشرية / الإدارة",
+      "description": "Read-mostly oversight: overview, analytics, employee history and follow-ups. Cannot create meetings or close follow-ups.",
+      "home_page": "/dashboard",
+      "needs_manager_code": false
+    },
+    {
+      "key": "MANAGER",
+      "name": "Manager",
+      "name_ar": "مدير",
+      "description": "Line manager. Sees only their own direct team and gives feedback on them. Must be linked to their own employee/manager code so ERC knows which team is theirs.",
+      "home_page": "/feedback",
+      "needs_manager_code": true
+    }
+  ],
+
+  "permissions": [
+    { "key": "erc.overview.view",           "page": "/dashboard",  "description": "Open the Overview page (KPIs, what needs attention)." },
+    { "key": "erc.meetings.view",           "page": "/meetings",   "description": "Open the Meetings page and read meeting records." },
+    { "key": "erc.meetings.create",         "page": "/meetings",   "description": "Record a new ER meeting, use the AI meeting assistant, attach files to meetings." },
+    { "key": "erc.followups.view",          "page": "/follow-ups", "description": "Open the Follow-ups page and read follow-ups." },
+    { "key": "erc.followups.close",         "page": "/follow-ups", "description": "Close a follow-up with a closing note and attachments." },
+    { "key": "erc.history.view",            "page": "/employees",  "description": "Open an employee's full ER history (meetings, follow-ups, feedback)." },
+    { "key": "erc.history.sync_profile",    "page": "/employees",  "description": "Refresh one employee's profile from HRX (Sync profile button)." },
+    { "key": "erc.directory.view",          "page": "/directory",  "description": "Open the employee and manager directory." },
+    { "key": "erc.directory.manage",        "page": "/directory",  "description": "Add/edit employees and managers, change status, import CSV." },
+    { "key": "erc.directory.sync_hrx",      "page": "/directory",  "description": "Run the full / incremental employee sync from HRX." },
+    { "key": "erc.analytics.view",          "page": "/analytics",  "description": "Open Analytics and generate AI insights." },
+    { "key": "erc.feedback.own_team",       "page": "/feedback",   "description": "See own direct team and submit feedback on them (incl. AI organise, voice notes, attachments).", "scope": "own_team" },
+    { "key": "erc.feedback.any_team",       "page": "/feedback",   "description": "Pick any manager and view/submit feedback for that manager's team." },
+    { "key": "erc.attachments.view_all",    "page": null,          "description": "Open any attachment (meetings, follow-ups, feedback). Managers without this can open only their own team's feedback files." },
+    { "key": "erc.users.manage",            "page": "/admin",      "description": "Admin page: create users, change roles, deactivate users, reset passwords." }
+  ],
+
+  "role_permissions": {
+    "ADMIN": [
+      "erc.overview.view",
+      "erc.meetings.view",
+      "erc.meetings.create",
+      "erc.followups.view",
+      "erc.followups.close",
+      "erc.history.view",
+      "erc.history.sync_profile",
+      "erc.directory.view",
+      "erc.directory.manage",
+      "erc.directory.sync_hrx",
+      "erc.analytics.view",
+      "erc.feedback.own_team",
+      "erc.feedback.any_team",
+      "erc.attachments.view_all",
+      "erc.users.manage"
+    ],
+    "ER": [
+      "erc.overview.view",
+      "erc.meetings.view",
+      "erc.meetings.create",
+      "erc.followups.view",
+      "erc.followups.close",
+      "erc.history.view",
+      "erc.history.sync_profile",
+      "erc.directory.view",
+      "erc.attachments.view_all"
+    ],
+    "HR": [
+      "erc.overview.view",
+      "erc.followups.view",
+      "erc.history.view",
+      "erc.analytics.view",
+      "erc.attachments.view_all"
+    ],
+    "MANAGER": [
+      "erc.feedback.own_team"
+    ]
+  },
+
+  "scope_rules": [
+    "own_team: a MANAGER sees and gives feedback only on active employees whose manager_code equals the manager's own code. HRX must therefore send the manager's code (the same code used as manager.employee_code on their team members).",
+    "One role per user. If HRX maps a person to more than one ERC role, ERC will use the highest one in this order: ADMIN > ER > HR > MANAGER.",
+    "No ERC role = no access. Employees without an ERC role cannot sign in to ERC; they still appear in the directory as employees.",
+    "Inactive in HRX = access removed at the next sync or sign-in."
+  ],
+
+  "requested_from_hrx": {
+    "summary": "For each person who should use ERC, add an erc_access block to the employee record returned by GET /api/v1/integrations/employees (and by ?employee_code=). Sending 'permissions' is optional: if it is left out, ERC uses role_permissions above for that role.",
+    "fields": {
+      "erc_access.enabled": "boolean. true if this employee may sign in to ERC.",
+      "erc_access.role": "one of ADMIN | ER | HR | MANAGER.",
+      "erc_access.permissions": "optional array of permission keys from this file, if HRX wants to grant a custom set instead of the role default.",
+      "erc_access.manager_code": "required when role is MANAGER: the code of the team this person manages (normally their own employee_code).",
+      "email": "work email used to sign in (must be unique)."
+    },
+    "example_employee": {
+      "employee_code": "E-1042",
+      "name": "Example Person",
+      "email": "example.person@company.com",
+      "job_title": "Operations Manager",
+      "department": { "name": "Operations" },
+      "unit": { "name": "Customer Care" },
+      "team": { "name": "Inbound" },
+      "manager": { "employee_code": "E-0007", "name": "Example Director" },
+      "employment_status": "active",
+      "erc_access": {
+        "enabled": true,
+        "role": "MANAGER",
+        "manager_code": "E-1042",
+        "permissions": ["erc.feedback.own_team"]
+      }
+    }
+  },
+
+  "questions_for_hrx_developer": [
+    "Sign-in: can ERC users sign in with their HRX account (OAuth 2.0 / OpenID Connect: authorization URL, token URL, userinfo URL, client id/secret, redirect URI https://<erc-domain>/api/auth/callback/hrx)? Or should ERC keep its own passwords and only take roles from HRX?",
+    "Which HRX roles or groups map to ADMIN, ER, HR and MANAGER?",
+    "Is the email field available on every employee record?",
+    "Does a change to someone's ERC role update the employee's updated_at, so the incremental sync (updated_since) picks it up?",
+    "Can you send one real, redacted response of GET /api/v1/integrations/employees so we can confirm field names?"
+  ]
+}

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { viewsForRole } from "@/lib/rbac";
+import { viewsFor } from "@/lib/rbac";
 import { isOverdue } from "@/lib/followups";
 import { ROLE_LABELS, ROLE_LABELS_AR } from "@/lib/constants";
 import { APP_TIMEZONE } from "@/lib/format";
@@ -20,7 +20,7 @@ export default async function AppLayout({
   const lang = await getLang();
   const followups = await listFollowups();
   const overdueCount = followups.filter((f) => isOverdue(f)).length;
-  const items = viewsForRole(session.user.role);
+  const items = viewsFor(session.user);
   const todayLabel = new Date().toLocaleDateString(localeFor(lang), {
     weekday: "short",
     day: "numeric",

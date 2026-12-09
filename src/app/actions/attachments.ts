@@ -13,7 +13,7 @@ export async function getUploadSignatureAction(
 ): Promise<({ ok: true } & Signature) | { ok: false; error: string }> {
   const t = await getT();
   const session = await auth();
-  if (!session?.user || !canUpload(session.user.role, owner)) {
+  if (!session?.user || !canUpload(session.user, owner)) {
     return { ok: false, error: t("You cannot add attachments here.", "لا يمكنك إضافة مرفقات هنا.") };
   }
   const signed = (await attachmentsEnabled()) ? signUpload() : null;

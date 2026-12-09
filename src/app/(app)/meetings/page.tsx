@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth";
-import { canCreateMeetings } from "@/lib/rbac";
+import { can } from "@/lib/rbac";
 import { listEmployees } from "@/repositories/employees";
 import { isOverdue } from "@/lib/followups";
 import { listFollowups } from "@/repositories/followups";
@@ -25,7 +25,7 @@ export default async function MeetingsPage() {
       meetings={meetings}
       followups={followups}
       employees={employees}
-      canCreate={canCreateMeetings(session!.user.role)}
+      canCreate={can(session!.user, "erc.meetings.create")}
       overdueCount={followups.filter((f) => isOverdue(f)).length}
       attachmentsOn={attachmentsOn}
     />

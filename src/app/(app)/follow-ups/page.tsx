@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth";
-import { canCloseFollowups } from "@/lib/rbac";
+import { can } from "@/lib/rbac";
 import { listFollowups } from "@/repositories/followups";
 import { attachmentsEnabled, withAttachments } from "@/lib/attachments-server";
 import { FollowupsView } from "./components/FollowupsView";
@@ -22,7 +22,7 @@ export default async function FollowupsPage({
   return (
     <FollowupsView
       followups={followups}
-      canClose={canCloseFollowups(session!.user.role)}
+      canClose={can(session!.user, "erc.followups.close")}
       initialFilter={initialFilter}
       attachmentsOn={attachmentsOn}
     />

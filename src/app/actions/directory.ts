@@ -5,7 +5,7 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import type { T } from "@/lib/i18n";
 import { getT } from "@/lib/i18n-server";
-import { canManageUsers } from "@/lib/rbac";
+import { can } from "@/lib/rbac";
 import {
   getEmployee,
   importDirectory,
@@ -43,7 +43,7 @@ const employeeSchema = z.object({
 async function requireAdmin(): Promise<string | null> {
   const t = await getT();
   const session = await auth();
-  if (!session?.user || !canManageUsers(session.user.role)) {
+  if (!session?.user || !can(session.user, "erc.directory.manage")) {
     return t("Admin access required.", "تتطلب صلاحية المسؤول.");
   }
   return null;

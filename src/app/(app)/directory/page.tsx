@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth";
-import { canManageUsers } from "@/lib/rbac";
+import { can } from "@/lib/rbac";
 import { listEmployees, listManagers } from "@/repositories/employees";
 import { hrxEnabled, lastHrxSync } from "@/lib/hrx-server";
 import { DirectoryView } from "./components/DirectoryView";
@@ -12,7 +12,8 @@ export default async function DirectoryPage() {
     <DirectoryView
       employees={employees}
       managers={managers}
-      isAdmin={!!session?.user && canManageUsers(session.user.role)}
+      isAdmin={!!session?.user && can(session.user, "erc.directory.manage")}
+      canSync={!!session?.user && can(session.user, "erc.directory.sync_hrx")}
       hrxOn={hrxEnabled()}
       lastSync={lastSync}
     />

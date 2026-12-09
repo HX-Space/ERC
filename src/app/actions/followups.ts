@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { getT } from "@/lib/i18n-server";
-import { canCloseFollowups } from "@/lib/rbac";
+import { can } from "@/lib/rbac";
 import { closeFollowup } from "@/repositories/followups";
 import type { PendingAttachment } from "@/lib/attachments";
 import { linkAttachments } from "@/lib/attachments-server";
@@ -15,7 +15,7 @@ export async function closeFollowupAction(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const t = await getT();
   const session = await auth();
-  if (!session?.user || !canCloseFollowups(session.user.role)) {
+  if (!session?.user || !can(session.user, "erc.followups.close")) {
     return {
       ok: false,
       error: t("Only ERCs and admins can close follow-ups.", "يقتصر إغلاق المتابعات على ERC والمسؤولين."),

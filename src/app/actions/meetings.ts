@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { getT } from "@/lib/i18n-server";
-import { canCreateMeetings } from "@/lib/rbac";
+import { can } from "@/lib/rbac";
 import { createMeeting } from "@/repositories/meetings";
 import { htmlToText } from "@/lib/rich-text";
 import { cleanRichText } from "@/lib/rich-text-server";
@@ -32,7 +32,7 @@ export async function createMeetingAction(input: {
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const t = await getT();
   const session = await auth();
-  if (!session?.user || !canCreateMeetings(session.user.role)) {
+  if (!session?.user || !can(session.user, "erc.meetings.create")) {
     return {
       ok: false,
       error: t("You do not have permission to create meetings.", "ليست لديك صلاحية لإنشاء اجتماعات."),

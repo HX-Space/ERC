@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { can } from "@/lib/rbac";
 import { FEEDBACK_CYCLE } from "@/lib/constants";
 import { listEmployees, listManagers } from "@/repositories/employees";
 import { listFeedbackForManager } from "@/repositories/feedback";
@@ -15,7 +16,7 @@ export default async function FeedbackPage({
   const managers = await listManagers();
 
   const managerCode =
-    session!.user.role === "ADMIN"
+    can(session!.user, "erc.feedback.any_team")
       ? params.mgr || session!.user.managerCode || managers[0]?.code || ""
       : session!.user.managerCode || "";
 
@@ -35,7 +36,7 @@ export default async function FeedbackPage({
       manager={manager}
       team={team}
       feedback={feedback}
-      isAdmin={session!.user.role === "ADMIN"}
+      isAdmin={can(session!.user, "erc.feedback.any_team")}
       cycle={FEEDBACK_CYCLE}
       attachmentsOn={attachmentsOn}
     />

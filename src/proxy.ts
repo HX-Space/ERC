@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { canAccessView, homeForRole, pathToView } from "@/lib/rbac";
+import { canAccessView, homeFor, pathToView } from "@/lib/rbac";
 
 export const proxy = auth((req) => {
   const { pathname, search } = req.nextUrl;
@@ -19,15 +19,15 @@ export const proxy = auth((req) => {
 
   // Keep the browser URL on the real module path (never leave users on "/")
   if (isLogin || isSetup || pathname === "/") {
-    const home = homeForRole(user.role);
+    const home = homeFor(user);
     if (pathname !== home) {
       return NextResponse.redirect(new URL(home, req.nextUrl));
     }
   }
 
   const view = pathToView(pathname);
-  if (view && !canAccessView(user.role, view)) {
-    return NextResponse.redirect(new URL(homeForRole(user.role), req.nextUrl));
+  if (view && !canAccessView(user, view)) {
+    return NextResponse.redirect(new URL(homeFor(user), req.nextUrl));
   }
 
   return NextResponse.next();

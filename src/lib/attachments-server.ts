@@ -9,7 +9,7 @@ import {
   type AttachmentView,
   type PendingAttachment,
 } from "@/lib/attachments";
-import type { UserRole } from "@/types";
+import { can, canAccessView, type Actor } from "@/lib/rbac";
 
 /** Every upload lives in this Cloudinary folder, stored as "private" (no public URL). */
 export const UPLOAD_FOLDER = "erc";
@@ -43,9 +43,10 @@ export async function attachmentsEnabled(): Promise<boolean> {
 
 /* ---------- Who may add / open attachments ---------- */
 
-export function canUpload(role: UserRole, owner: AttachmentOwner): boolean {
-  if (owner === "meeting" || owner === "followup") return role === "ADMIN" || role === "ER";
-  return role === "ADMIN" || role === "MANAGER";
+export function canUpload(actor: Actor, owner: AttachmentOwner): boolean {
+  if (owner === "meeting") return can(actor, "erc.meetings.create");
+  if (owner === "followup") return can(actor, "erc.followups.close");
+  return canAccessView(actor, "feedback");
 }
 
 /* ---------- Upload signature (the browser uploads straight to Cloudinary) ---------- */

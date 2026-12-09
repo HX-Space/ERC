@@ -4,11 +4,12 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { getT } from "@/lib/i18n-server";
-import { canManageUsers } from "@/lib/rbac";
+import { can } from "@/lib/rbac";
 import { listManagers } from "@/repositories/employees";
 import {
   createUser,
   setUserActive,
+  isHrxUser,
   setUserPassword,
   updateUserRole,
 } from "@/repositories/users";
@@ -28,7 +29,7 @@ const createSchema = z.object({
 
 async function adminSession() {
   const session = await auth();
-  if (!session?.user || !canManageUsers(session.user.role)) return null;
+  if (!session?.user || !can(session.user, "erc.users.manage")) return null;
   return session.user;
 }
 
@@ -95,6 +96,9 @@ export async function updateUserRoleAction(input: {
   if (input.id === me.id && input.role !== "ADMIN") {
     return { ok: false, error: t("You cannot remove your own admin role.", "لا يمكنك إزالة دور المسؤول الخاص بك.") };
   }
+  if (await isHrxUser(input.id)) {
+    return { ok: false, error: t("This account is managed in HRX ERP. Change its role there.", "هذا الحساب مُدار في HRX ERP. غيّر دوره من هناك.") };
+  }
   if (!ROLES.includes(input.role)) return { ok: false, error: t("Unknown role.", "الدور غير معروف.") };
   const linkError = await checkManagerLink(input.role, input.managerCode);
   if (linkError) return { ok: false, error: linkError };
@@ -120,6 +124,9 @@ export async function resetUserPasswordAction(id: string, password: string): Pro
   const t = await getT();
   if (!(await adminSession())) {
     return { ok: false, error: t("Admin access required.", "تتطلب صلاحية المسؤول.") };
+  }
+  if (await isHrxUser(id)) {
+    return { ok: false, error: t("This account signs in with its HRX password.", "يسجّل هذا الحساب الدخول بكلمة مرور HRX.") };
   }
   if (typeof password !== "string" || password.length < 10) {
     return {

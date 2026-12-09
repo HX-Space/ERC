@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth";
-import { canCloseFollowups } from "@/lib/rbac";
+import { can } from "@/lib/rbac";
 import {
   listDepartments,
   listEmployees,
@@ -38,8 +38,8 @@ export default async function EmployeesPage({
       meetings={meetings}
       feedback={feedback}
       followups={followups}
-      canClose={canCloseFollowups(session!.user.role)}
-      canSyncProfile={hrxEnabled() && ["ADMIN", "ER"].includes(session!.user.role)}
+      canClose={can(session!.user, "erc.followups.close")}
+      canSyncProfile={hrxEnabled() && session!.user.hrx && can(session!.user, "erc.history.sync_profile")}
     />
   );
 }

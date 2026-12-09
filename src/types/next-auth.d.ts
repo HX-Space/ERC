@@ -7,6 +7,9 @@ declare module "next-auth" {
       id: string;
       role: UserRole;
       managerCode: string | null;
+      permissions: string[];
+      /** Signed in through HRX ERP (not a local break-glass account). */
+      hrx: boolean;
     } & DefaultSession["user"];
   }
 
@@ -16,10 +19,14 @@ declare module "next-auth" {
   }
 }
 
-declare module "next-auth/jwt" {
+declare module "@auth/core/jwt" {
   interface JWT {
     id?: string;
     role?: UserRole;
     managerCode?: string | null;
+    permissions?: string[];
+    /** HRX ERC access token. Lives only inside the encrypted session cookie. */
+    hrxToken?: string | null;
+    hrxCheckedAt?: number;
   }
 }

@@ -187,14 +187,18 @@ psql "<connection-url>" -v ON_ERROR_STOP=1 --single-transaction -f db/migrations
 
 Running it a second time stops at the first statement and changes nothing. The `employee_relations_ai_cache` table at its end is optional: without it, AI answers are simply not cached.
 
-### HRX employee sync
+### HRX ERP: sign-in, roles and permissions
 
-Employees can be pulled from the client's HRX system (`GET {HRX_API_BASE_URL}/api/v1/integrations/employees`, HTTP Basic auth). Pages always read ERC's own tables; HRX is called **only** when someone presses a sync button, never on page loads or navigation.
+When the three `HRX_API_*` variables are set, HRX ERP is the source of truth for who may use ERC (HRX collection "External Systems / ERC"). Pages always read ERC's own tables; HRX is called at sign-in, every few minutes per signed-in user, and when someone presses a sync button, never on ordinary page loads.
 
-- **Directory → Sync from HRX** (admins): pulls employees changed since the last sync (`updated_since` cursor from `meta.generated_at`); the first run, or **Full resync**, pulls everyone. Follows `pagination.next_page_url` page by page.
-- **History → Sync profile** (admins and ERCs): refreshes the selected employee by `employee_code`.
-- Employees and their managers are upserted with the same transaction as the CSV import; nothing is deleted. Anyone not `active` in HRX becomes **Inactive** (their history stays). Employees without a manager go under `HRX-UNASSIGNED`.
-- `db/migrations/003_hrx_sync.sql` creates `employee_relations_sync_state` (last sync time and cursor). Without it, sync still works but always pulls everyone.
+- **Sign in.** The login form sends the work email or employee code and password to `POST /api/v1/erc/login` (Basic auth with ERC's integration credentials). HRX checks the password, the ERC role and the effective permissions; ERC stores the person as an account (no ERC password) plus `employee_relations_user_hrx` (employee code, role name, permissions). No ERC role, or an empty permission list, means no access.
+- **Open ERC from HRX.** HRX can send the employee straight in: `POST /api/hrx/launch` (form fields `token`, optional `next`) or `GET /api/hrx/launch?token=…&next=/meetings`, where `token` is the ERC access token HRX issued for that employee. ERC validates it with `GET /api/v1/erc/permissions`, starts the session and opens `next` (ERC paths only).
+- **Permissions.** Every page and action checks a permission key (`src/lib/permissions.ts`, documented in `docs/erc-roles-permissions.json`), not the role name. HRX users get exactly the list HRX sends; local accounts get their role's defaults.
+- **Staying in sync.** Every `HRX_RECHECK_SECONDS` (default 300) ERC re-reads the user's role and permissions from `GET /api/v1/erc/permissions`; 401/403 there ends the ERC session. Signing out also revokes the HRX token (`POST /api/v1/erc/logout`).
+- **Admin → Sync users from HRX** pulls `GET /api/v1/integrations/erc-users` (incremental via `meta.generated_at`). `active: false` disables the ERC account.
+- **Directory → Sync from HRX** and **History → Sync profile** use the signed-in person's HRX token on `GET /api/v1/erc/employees`, so ERC only receives employees that person may see in HRX. Fields HRX does not send (job title, team) keep their current ERC value. Nothing is deleted.
+- **Break-glass.** While HRX is connected, only local **ADMIN** accounts can still sign in with an ERC password (if HRX refuses them or is down). Other local accounts cannot.
+- **Database.** `003_hrx_sync.sql` (sync state) and `004_hrx_auth.sql` (HRX user link) only create tables; run them once like the others.
 - HRX accepts requests only from **allowlisted source IPs**. On Vercel that needs a fixed outbound IP (Vercel Static IPs) on the HRX allowlist; otherwise HRX answers 403 and the app says so.
 
 ### Attachments (Cloudinary)
@@ -204,7 +208,7 @@ Employees can be pulled from the client's HRX system (`GET {HRX_API_BASE_URL}/ap
 - Where: meeting records, closing a follow-up (proof), and manager feedback (recorded voice notes are kept as audio).
 - Files: PDF, Word, Excel, PNG/JPG, MP3/M4A/WAV/WebM/OGG, up to 25 MB each, 5 per save.
 - Storage: the browser uploads straight to Cloudinary with a short-lived signature from the server, into the `erc` folder as **private** files (no public URL). On save the server looks each file up in Cloudinary to confirm its real type and size before linking it.
-- Opening: `/api/attachments/[id]` checks the viewer's role (ERC, HR and admins: all; managers: their own team's feedback only) and redirects to a Cloudinary link that expires after 5 minutes.
+- Opening: `/api/attachments/[id]` checks the viewer's permissions (`erc.attachments.view_all`: all; feedback permissions: their own team's feedback only) and redirects to a Cloudinary link that expires after 5 minutes.
 
 ### Scripts
 

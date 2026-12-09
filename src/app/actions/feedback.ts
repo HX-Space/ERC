@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
+import { can } from "@/lib/rbac";
 import { FEEDBACK_CYCLE } from "@/lib/constants";
 import { getT } from "@/lib/i18n-server";
 import { getEmployee } from "@/repositories/employees";
@@ -26,20 +27,20 @@ export async function saveFeedbackAction(input: {
   const session = await auth();
   if (!session?.user) return { ok: false, error: t("Not signed in.", "لم يتم تسجيل الدخول.") };
 
-  const role = session.user.role;
-  if (role !== "ADMIN" && role !== "MANAGER") {
+  const anyTeam = can(session.user, "erc.feedback.any_team");
+  if (!anyTeam && !can(session.user, "erc.feedback.own_team")) {
     return { ok: false, error: t("Only managers can submit feedback.", "يمكن للمديرين إرسال الملاحظات فقط.") };
   }
 
   const managerCode =
-    role === "ADMIN" ? input.managerCode : session.user.managerCode;
+    anyTeam ? input.managerCode : session.user.managerCode;
   if (!managerCode) {
     return {
       ok: false,
       error: t("No manager profile linked to this account.", "لا يوجد ملف مدير مرتبط بهذا الحساب."),
     };
   }
-  if (role === "MANAGER" && managerCode !== input.managerCode) {
+  if (!anyTeam && managerCode !== input.managerCode) {
     return {
       ok: false,
       error: t("You can only submit feedback for your own team.", "يمكنك إرسال الملاحظات لفريقك فقط."),

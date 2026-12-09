@@ -16,6 +16,7 @@ import { Panel, PanelHeader } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
 import { useToast } from "@/components/ui/toast";
 import { useLang, useT } from "@/components/i18n/lang";
+import { APP_TIMEZONE } from "@/lib/format";
 import { localeFor } from "@/lib/i18n";
 import type { EmployeeRecord, ManagerRecord } from "@/types";
 
@@ -43,12 +44,14 @@ export function DirectoryView({
   employees,
   managers,
   isAdmin,
+  canSync = false,
   hrxOn = false,
   lastSync = null,
 }: {
   employees: EmployeeRecord[];
   managers: ManagerRecord[];
   isAdmin: boolean;
+  canSync?: boolean;
   hrxOn?: boolean;
   lastSync?: string | null;
 }) {
@@ -57,7 +60,7 @@ export function DirectoryView({
   const t = useT();
   const lang = useLang();
   const [sheet, setSheet] = useState<Sheet>(null);
-  const [syncing, setSyncing] = useState<"" | "sync" | "full">("");
+  const [syncing, setSyncing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [csv, setCsv] = useState("");
   const [mgr, setMgr] = useState({ code: "", name: "", title: "" });
@@ -94,16 +97,16 @@ export function DirectoryView({
     return true;
   }
 
-  async function syncHrx(full: boolean) {
-    setSyncing(full ? "full" : "sync");
-    const result = await syncEmployeesFromHrxAction({ full });
-    setSyncing("");
+  async function syncHrx() {
+    setSyncing(true);
+    const result = await syncEmployeesFromHrxAction();
+    setSyncing(false);
     toast(result.ok ? result.message : result.error);
     if (result.ok) router.refresh();
   }
 
   const lastSyncLabel = lastSync
-    ? new Date(lastSync).toLocaleString(localeFor(lang), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+    ? new Date(lastSync).toLocaleString(localeFor(lang), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: APP_TIMEZONE })
     : null;
 
   const statusLabel = (s: string) => (s === "Active" ? t("Active", "نشط") : t("Inactive", "غير نشط"));
@@ -119,7 +122,7 @@ export function DirectoryView({
               `${employees.length} موظف · ${managers.length} مدير. رمز الموظف هو المفتاح الدائم المستخدم في الاجتماعات والملاحظات.`,
             )}
           </p>
-          {isAdmin && hrxOn ? (
+          {canSync && hrxOn ? (
             <p className="mt-1 text-[12px]">
               {lastSyncLabel
                 ? t(`Last synced from HRX: ${lastSyncLabel}`, `آخر مزامنة من HRX: ${lastSyncLabel}`)
@@ -127,52 +130,45 @@ export function DirectoryView({
             </p>
           ) : null}
         </div>
-        {isAdmin ? (
+        {isAdmin || (canSync && hrxOn) ? (
           <div className="flex flex-wrap gap-2">
-            {hrxOn ? (
+            {canSync && hrxOn ? (
+              <Button
+                aria-label={t("Sync employees from HRX", "مزامنة الموظفين من HRX")}
+                title={t("Pull the employees you can see in HRX", "جلب الموظفين الذين يمكنك رؤيتهم في HRX")}
+                disabled={syncing}
+                onClick={syncHrx}
+              >
+                <RefreshCw className={syncing ? "animate-spin" : ""} />
+                {syncing ? t("Syncing…", "جارٍ المزامنة…") : t("Sync from HRX", "مزامنة من HRX")}
+              </Button>
+            ) : null}
+            {isAdmin ? (
               <>
-                <Button
-                  aria-label={t("Sync employees from HRX", "مزامنة الموظفين من HRX")}
-                  title={t("Pull new and changed employees from HRX", "جلب الموظفين الجدد والمعدَّلين من HRX")}
-                  disabled={Boolean(syncing)}
-                  onClick={() => syncHrx(false)}
-                >
-                  <RefreshCw className={syncing === "sync" ? "animate-spin" : ""} />
-                  {syncing === "sync" ? t("Syncing…", "جارٍ المزامنة…") : t("Sync from HRX", "مزامنة من HRX")}
-                </Button>
-                <Button
-                  variant="ghost"
-                  aria-label={t("Full resync from HRX", "إعادة مزامنة كاملة من HRX")}
-                  title={t("Pull every employee from HRX again", "جلب جميع الموظفين من HRX مرة أخرى")}
-                  disabled={Boolean(syncing)}
-                  onClick={() => syncHrx(true)}
-                >
-                  {syncing === "full" ? t("Syncing…", "جارٍ المزامنة…") : t("Full resync", "مزامنة كاملة")}
-                </Button>
+              <Button
+                aria-label={t("Import directory from CSV", "استيراد الدليل من ملف CSV")}
+                onClick={() => setSheet("import")}
+              >
+                <Upload />
+                {t("Import CSV", "استيراد CSV")}
+              </Button>
+              <Button aria-label={t("Add manager", "إضافة مدير")} onClick={() => setSheet("manager")}>
+                <UserPlus />
+                {t("Add manager", "إضافة مدير")}
+              </Button>
+              <Button
+                variant="primary"
+                aria-label={t("Add employee", "إضافة موظف")}
+                onClick={() => {
+                  setEmp({ ...emptyEmployee, managerCode: managers[0]?.code ?? "" });
+                  setSheet("employee");
+                }}
+              >
+                <Plus />
+                {t("Add employee", "إضافة موظف")}
+              </Button>
               </>
             ) : null}
-            <Button
-              aria-label={t("Import directory from CSV", "استيراد الدليل من ملف CSV")}
-              onClick={() => setSheet("import")}
-            >
-              <Upload />
-              {t("Import CSV", "استيراد CSV")}
-            </Button>
-            <Button aria-label={t("Add manager", "إضافة مدير")} onClick={() => setSheet("manager")}>
-              <UserPlus />
-              {t("Add manager", "إضافة مدير")}
-            </Button>
-            <Button
-              variant="primary"
-              aria-label={t("Add employee", "إضافة موظف")}
-              onClick={() => {
-                setEmp({ ...emptyEmployee, managerCode: managers[0]?.code ?? "" });
-                setSheet("employee");
-              }}
-            >
-              <Plus />
-              {t("Add employee", "إضافة موظف")}
-            </Button>
           </div>
         ) : null}
       </header>
