@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 const field =
   "h-10 rounded-[6px] border border-line-2 bg-surface px-3 text-[14px] text-ink outline-none transition-[border-color,box-shadow] duration-150 focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--accent)_16%,transparent)]";
 
-export function LoginForm({ hrxOn = false, initialError = null }: { hrxOn?: boolean; initialError?: string | null }) {
+export function LoginForm({ initialError = null }: { initialError?: string | null }) {
   const t = useT();
   const [state, formAction, pending] = useActionState(loginAction, undefined);
   const errorText = state?.error ?? initialError;
@@ -17,11 +17,11 @@ export function LoginForm({ hrxOn = false, initialError = null }: { hrxOn?: bool
     <form action={formAction} className="flex flex-col gap-4">
       <label className="flex flex-col gap-2">
         <span className="text-[14px] font-medium">
-          {hrxOn ? t("Work email or employee code", "البريد الإلكتروني للعمل أو رمز الموظف") : t("Email", "البريد الإلكتروني")}
+          {t("Work email or employee code", "البريد الإلكتروني للعمل أو رمز الموظف")}
         </span>
         <input
           name="email"
-          type={hrxOn ? "text" : "email"}
+          type="text"
           required
           autoComplete="username"
           placeholder="name@company.com"

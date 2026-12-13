@@ -9,7 +9,7 @@ import { listFeedbackForEmployee } from "@/repositories/feedback";
 import { listFollowupsForEmployee } from "@/repositories/followups";
 import { listMeetingsForEmployee } from "@/repositories/meetings";
 import { withAttachments } from "@/lib/attachments-server";
-import { hrxEnabled } from "@/lib/hrx-server";
+import { refreshEmployeesFromHrx } from "@/lib/hrx-live";
 import { EmployeesView } from "./components/EmployeesView";
 
 export default async function EmployeesPage({
@@ -19,6 +19,7 @@ export default async function EmployeesPage({
 }) {
   const session = await auth();
   const params = await searchParams;
+  await refreshEmployeesFromHrx();
   const employees = await listEmployees();
   const code = params.code || employees[0]?.code || "";
   const [departments, titles, meetings, feedback, followups] = await Promise.all([
@@ -39,7 +40,6 @@ export default async function EmployeesPage({
       feedback={feedback}
       followups={followups}
       canClose={can(session!.user, "erc.followups.close")}
-      canSyncProfile={hrxEnabled() && session!.user.hrx && can(session!.user, "erc.history.sync_profile")}
     />
   );
 }

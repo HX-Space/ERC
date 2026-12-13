@@ -1,31 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { getT } from "@/lib/i18n-server";
 import { can } from "@/lib/rbac";
 import { listManagers } from "@/repositories/employees";
-import {
-  createUser,
-  setUserActive,
-  isHrxUser,
-  setUserPassword,
-  updateUserRole,
-} from "@/repositories/users";
+import { setUserActive, isHrxUser, updateUserRole } from "@/repositories/users";
 import type { UserRole } from "@/types";
 
 type Result = { ok: true } | { ok: false; error: string };
 
 const ROLES = ["ADMIN", "ER", "HR", "MANAGER"] as const;
-
-const createSchema = z.object({
-  name: z.string().trim().min(2, "Enter the person's full name."),
-  email: z.string().trim().email("Enter a valid email address."),
-  password: z.string().min(10, "Temporary password: at least 10 characters."),
-  role: z.enum(ROLES),
-  managerCode: z.string().trim().nullable().optional(),
-});
 
 async function adminSession() {
   const session = await auth();
@@ -47,42 +32,6 @@ async function checkManagerLink(role: UserRole, managerCode: string | null | und
     return t("That manager code is not in the directory.", "رمز المدير غير موجود في الدليل.");
   }
   return null;
-}
-
-export async function createUserAction(input: {
-  email: string;
-  name: string;
-  password: string;
-  role: UserRole;
-  managerCode?: string | null;
-}): Promise<Result> {
-  const t = await getT();
-  if (!(await adminSession())) {
-    return { ok: false, error: t("Admin access required.", "تتطلب صلاحية المسؤول.") };
-  }
-
-  const parsed = createSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  const linkError = await checkManagerLink(parsed.data.role, parsed.data.managerCode);
-  if (linkError) return { ok: false, error: linkError };
-
-  try {
-    await createUser({
-      ...parsed.data,
-      managerCode: parsed.data.role === "MANAGER" ? parsed.data.managerCode : null,
-    });
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : "";
-    if (/users_email_key|duplicate key/i.test(msg)) {
-      return {
-        ok: false,
-        error: t("An account with this email already exists.", "يوجد حساب بهذا البريد الإلكتروني بالفعل."),
-      };
-    }
-    return { ok: false, error: t("Could not create the user.", "تعذر إنشاء المستخدم.") };
-  }
-  revalidatePath("/admin");
-  return { ok: true };
 }
 
 export async function updateUserRoleAction(input: {
@@ -117,25 +66,5 @@ export async function setUserActiveAction(id: string, isActive: boolean): Promis
   }
   await setUserActive(id, isActive);
   revalidatePath("/admin");
-  return { ok: true };
-}
-
-export async function resetUserPasswordAction(id: string, password: string): Promise<Result> {
-  const t = await getT();
-  if (!(await adminSession())) {
-    return { ok: false, error: t("Admin access required.", "تتطلب صلاحية المسؤول.") };
-  }
-  if (await isHrxUser(id)) {
-    return { ok: false, error: t("This account signs in with its HRX password.", "يسجّل هذا الحساب الدخول بكلمة مرور HRX.") };
-  }
-  if (typeof password !== "string" || password.length < 10) {
-    return {
-      ok: false,
-      error: t("New password: at least 10 characters.", "كلمة المرور الجديدة: 10 أحرف على الأقل."),
-    };
-  }
-  if (!(await setUserPassword(id, password))) {
-    return { ok: false, error: t("User not found.", "المستخدم غير موجود.") };
-  }
   return { ok: true };
 }

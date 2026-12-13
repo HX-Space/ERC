@@ -33,29 +33,6 @@ export async function listUsers(): Promise<UserRecord[]> {
   return result.rows.map(mapUser);
 }
 
-export async function createUser(input: {
-  email: string;
-  name: string;
-  password: string;
-  role: UserRole;
-  managerCode?: string | null;
-}): Promise<UserRecord> {
-  const hash = await bcrypt.hash(input.password, 10);
-  const result = await query<UserRow>(
-    `INSERT INTO employee_relations_users (email, name, password_hash, role, manager_code)
-     VALUES ($1, $2, $3, $4, $5)
-     RETURNING id, email, name, role, manager_code, is_active, created_at`,
-    [
-      input.email.toLowerCase(),
-      input.name,
-      hash,
-      input.role,
-      input.managerCode ?? null,
-    ],
-  );
-  return mapUser(result.rows[0]);
-}
-
 export async function updateUserRole(
   id: string,
   role: UserRole,
@@ -82,41 +59,6 @@ export async function setUserActive(
     [id, isActive],
   );
   return mapUser(result.rows[0]);
-}
-
-/** Replaces the password. Returns false when no user has this id. */
-export async function setUserPassword(id: string, password: string): Promise<boolean> {
-  const hash = await bcrypt.hash(password, 10);
-  const result = await query(
-    `UPDATE employee_relations_users SET password_hash = $2, updated_at = NOW() WHERE id = $1`,
-    [id, hash],
-  );
-  return (result.rowCount ?? 0) > 0;
-}
-
-export async function countUsers(): Promise<number> {
-  const result = await query<{ n: string }>(`SELECT count(*)::text AS n FROM employee_relations_users`);
-  return Number(result.rows[0]?.n ?? 0);
-}
-
-/**
- * Creates the first admin only while the users table is empty. The insert and
- * the emptiness check are one statement, so two people racing through /setup
- * cannot both become admin.
- */
-export async function createFirstAdmin(input: {
-  email: string;
-  name: string;
-  password: string;
-}): Promise<boolean> {
-  const hash = await bcrypt.hash(input.password, 10);
-  const result = await query(
-    `INSERT INTO employee_relations_users (email, name, password_hash, role)
-     SELECT $1, $2, $3, 'ADMIN'
-     WHERE NOT EXISTS (SELECT 1 FROM employee_relations_users)`,
-    [input.email.toLowerCase(), input.name, hash],
-  );
-  return (result.rowCount ?? 0) === 1;
 }
 
 /* ---------- Users that come from HRX ERP ---------- */

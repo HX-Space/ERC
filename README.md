@@ -78,9 +78,8 @@ Permissions helpers live in `src/lib/rbac.ts` (create meetings, close follow-ups
 
 ### Admin
 
-- First run: `/setup` creates the first admin while the database has no users, then closes for good
-- Create ER, HR, Manager and Admin accounts (Manager accounts link to a manager in the Directory)
-- Change roles, disable / enable accounts (an admin cannot disable or demote themself)
+- Lists the people HRX ERP allows into ERC, read from HRX each time the page opens; accounts and passwords live in HRX only
+- Disable / enable accounts (an admin cannot disable themself)
 
 ### Shell & UX
 
@@ -105,7 +104,6 @@ docker-compose.yml      local Postgres :5435
 src/
   app/
     login/              sign-in (forced light shell)
-    setup/              first-admin setup (only while there are no users)
     (app)/              authenticated routes + layout shell
       meetings/
       follow-ups/
@@ -144,10 +142,7 @@ npm run db:migrate
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). An empty database sends you to **/setup** to create the first admin. Then, as admin:
-
-1. **Directory → Import CSV** (or Add manager / Add employee) to load the organisation
-2. **Admin → Create user** for ER specialists, HR and managers (link each manager account to its manager code)
+Open [http://localhost:3000](http://localhost:3000) and sign in with an HRX account that has an ERC role. Sign-in needs the three `HRX_API_*` variables; there are no local accounts.
 
 `npm run db:seed` is optional and only for a quick local demo; it fills the local database with sample people and meetings.
 
@@ -171,8 +166,8 @@ All configuration comes from environment variables: `.env.local` locally, **Proj
 | `CLOUDINARY_CLOUD_NAME` | no | Cloudinary cloud name. With the two below, turns on file attachments |
 | `CLOUDINARY_API_KEY` | no | Cloudinary API key |
 | `CLOUDINARY_API_SECRET` | no | Cloudinary API secret (server only, never sent to the browser) |
-| `HRX_API_BASE_URL` | no | HRX origin for the employee sync, e.g. `https://hrx.example.com/public` (no trailing slash) |
-| `HRX_API_USERNAME` | no | HRX integration username (HTTP Basic). With the base URL and secret, turns on the Sync buttons |
+| `HRX_API_BASE_URL` | no | HRX origin, e.g. `https://hrx.example.com/public` (no trailing slash) |
+| `HRX_API_USERNAME` | no | HRX integration username (HTTP Basic). Sign-in needs the base URL, username and secret |
 | `HRX_API_SECRET` | no | HRX integration secret (server only) |
 
 ### Initial SQL
@@ -189,15 +184,15 @@ Running it a second time stops at the first statement and changes nothing. The `
 
 ### HRX ERP: sign-in, roles and permissions
 
-When the three `HRX_API_*` variables are set, HRX ERP is the source of truth for who may use ERC (HRX collection "External Systems / ERC"). Pages always read ERC's own tables; HRX is called at sign-in, every few minutes per signed-in user, and when someone presses a sync button, never on ordinary page loads.
+When the three `HRX_API_*` variables are set, HRX ERP is the source of truth for who may use ERC (HRX collection "External Systems / ERC"). There are no sync buttons: pages read HRX every time they load (see below).
 
 - **Sign in.** The login form sends the work email or employee code and password to `POST /api/v1/erc/login` (Basic auth with ERC's integration credentials). HRX checks the password, the ERC role and the effective permissions; ERC stores the person as an account (no ERC password) plus `employee_relations_user_hrx` (employee code, role name, permissions). No ERC role, or an empty permission list, means no access.
 - **Open ERC from HRX.** HRX can send the employee straight in: `POST /api/hrx/launch` (form fields `token`, optional `next`) or `GET /api/hrx/launch?token=…&next=/meetings`, where `token` is the ERC access token HRX issued for that employee. ERC validates it with `GET /api/v1/erc/permissions`, starts the session and opens `next` (ERC paths only).
-- **Permissions.** Every page and action checks a permission key (`src/lib/permissions.ts`, documented in `docs/erc-roles-permissions.json`), not the role name. HRX users get exactly the list HRX sends; local accounts get their role's defaults.
+- **Permissions.** Every page and action checks a permission key (`src/lib/permissions.ts`, documented in `docs/erc-roles-permissions.json`), not the role name. Users get exactly the list HRX sends.
 - **Staying in sync.** Every `HRX_RECHECK_SECONDS` (default 300) ERC re-reads the user's role and permissions from `GET /api/v1/erc/permissions`; 401/403 there ends the ERC session. Signing out also revokes the HRX token (`POST /api/v1/erc/logout`).
-- **Admin → Sync users from HRX** pulls `GET /api/v1/integrations/erc-users` (incremental via `meta.generated_at`). `active: false` disables the ERC account.
-- **Directory → Sync from HRX** and **History → Sync profile** use the signed-in person's HRX token on `GET /api/v1/erc/employees`, so ERC only receives employees that person may see in HRX. Fields HRX does not send (job title, team) keep their current ERC value. Nothing is deleted.
-- **Break-glass.** While HRX is connected, only local **ADMIN** accounts can still sign in with an ERC password (if HRX refuses them or is down). Other local accounts cannot.
+- **Admin** reads `GET /api/v1/integrations/erc-users` each time it opens (incremental via `meta.generated_at`). `active: false` disables the ERC account.
+- **Employees.** Directory, Meetings, History, Feedback, Dashboard and Analytics read `GET /api/v1/erc/employees` with the signed-in person's HRX token each time they open, so ERC only receives employees that person may see in HRX. ERC keeps a copy only because meetings and feedback still reference employees until HRX stores them. Fields HRX does not send (job title, team) keep their current value. Nothing is deleted. If HRX is unreachable the page shows the last copy and says so.
+- **No local sign-in.** Only HRX accounts can sign in; there is no setup page and no break-glass password.
 - **Database.** `003_hrx_sync.sql` (sync state) and `004_hrx_auth.sql` (HRX user link) only create tables; run them once like the others.
 - HRX accepts requests only from **allowlisted source IPs**. On Vercel that needs a fixed outbound IP (Vercel Static IPs) on the HRX allowlist; otherwise HRX answers 403 and the app says so.
 
@@ -229,7 +224,7 @@ When the three `HRX_API_*` variables are set, HRX ERP is the source of truth for
 
 ## Demo accounts
 
-Only when you ran `npm run db:seed` locally. Password for all: `Password123!`
+Only when you ran `npm run db:seed` locally. These local accounts can no longer sign in (sign-in is HRX only); they remain as sample data. Password for all: `Password123!`
 
 | Email | Role |
 | --- | --- |

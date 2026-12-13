@@ -6,10 +6,9 @@ export const proxy = auth((req) => {
   const { pathname, search } = req.nextUrl;
   const user = req.auth?.user;
   const isLogin = pathname === "/login";
-  const isSetup = pathname === "/setup";
 
   if (!user?.role) {
-    if (isLogin || isSetup) return NextResponse.next();
+    if (isLogin) return NextResponse.next();
     const url = new URL("/login", req.nextUrl);
     if (pathname !== "/") {
       url.searchParams.set("callbackUrl", `${pathname}${search}`);
@@ -18,7 +17,7 @@ export const proxy = auth((req) => {
   }
 
   // Keep the browser URL on the real module path (never leave users on "/")
-  if (isLogin || isSetup || pathname === "/") {
+  if (isLogin || pathname === "/") {
     const home = homeFor(user);
     if (pathname !== home) {
       return NextResponse.redirect(new URL(home, req.nextUrl));

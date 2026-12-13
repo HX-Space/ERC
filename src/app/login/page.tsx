@@ -1,10 +1,7 @@
-import { redirect } from "next/navigation";
 import { BrandMark } from "@/components/shell/app-sidebar";
 import { LangToggle } from "@/components/i18n/lang";
 import { getT } from "@/lib/i18n-server";
-import { hrxEnabled } from "@/lib/hrx-server";
 import { signInMessage } from "@/lib/signin-messages";
-import { countUsers } from "@/repositories/users";
 import { LoginForm } from "./components/LoginForm";
 
 export const dynamic = "force-dynamic";
@@ -37,10 +34,7 @@ const MODULES = [
 ] as const;
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  // A fresh database has no accounts yet: send the first visitor to setup.
-  if ((await countUsers()) === 0) redirect("/setup");
   const t = await getT();
-  const hrxOn = hrxEnabled();
   const { error } = await searchParams;
   const launchError = error ? signInMessage(error, t) : null;
 
@@ -58,18 +52,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div className="my-auto w-full max-w-[360px] self-center py-12">
           <h1 className="text-[22px] leading-7 font-semibold">{t("Sign in", "تسجيل الدخول")}</h1>
           <p className="mt-1 text-[14px] text-muted">
-            {hrxOn
-              ? t(
-                  "Use your HRX ERP account: work email or employee code, and your HRX password.",
-                  "استخدم حسابك في HRX ERP: البريد الإلكتروني للعمل أو رمز الموظف، وكلمة مرور HRX.",
-                )
-              : t(
-                  "Use your organisation email and password.",
-                  "استخدم البريد الإلكتروني وكلمة المرور الخاصين بالمؤسسة.",
-                )}
+            {t(
+              "Use your HRX ERP account: work email or employee code, and your HRX password.",
+              "استخدم حسابك في HRX ERP: البريد الإلكتروني للعمل أو رمز الموظف، وكلمة مرور HRX.",
+            )}
           </p>
           <div className="mt-7">
-            <LoginForm hrxOn={hrxOn} initialError={launchError} />
+            <LoginForm initialError={launchError} />
           </div>
         </div>
 

@@ -1,3 +1,4 @@
+import { refreshEmployeesFromHrx } from "@/lib/hrx-live";
 import {
   listDepartments,
   listEmployees,
@@ -12,6 +13,7 @@ export default async function AnalyticsPage({
   searchParams: Promise<{ department?: string }>;
 }) {
   const { department = "" } = await searchParams;
+  await refreshEmployeesFromHrx();
   const [meetings, followups, employees, departments] = await Promise.all([
     listMeetings(),
     listFollowups(),

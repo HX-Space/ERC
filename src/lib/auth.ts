@@ -1,6 +1,5 @@
 import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { query } from "@/lib/db";
 import {
@@ -28,7 +27,7 @@ export class SignInError extends CredentialsSignin {
 const HRX_RECHECK_MS = (Number(process.env.HRX_RECHECK_SECONDS) || 300) * 1000;
 
 const credentialsSchema = z.object({
-  email: z.string().trim().min(1).max(200), // HRX work email or employee code; local accounts use email
+  email: z.string().trim().min(1).max(200), // HRX work email or employee code
   password: z.string().min(1).max(500),
 });
 
@@ -66,45 +65,6 @@ async function fromHrx(token: string, identity: HrxIdentity, a: HrxAuthorization
   };
 }
 
-/** Local password sign-in. While HRX is connected only local ADMIN accounts may use it (break-glass). */
-async function fromLocal(email: string, password: string, adminOnly: boolean): Promise<SignedIn | null> {
-  const { rows } = await query<{
-    id: string;
-    email: string;
-    name: string;
-    password_hash: string;
-    role: UserRole;
-    manager_code: string | null;
-    is_active: boolean;
-    hrx: boolean;
-  }>(
-    `SELECT u.id, u.email, u.name, u.password_hash, u.role, u.manager_code, u.is_active,
-            EXISTS (SELECT 1 FROM employee_relations_user_hrx h WHERE h.user_id = u.id) AS hrx
-       FROM employee_relations_users u WHERE lower(u.email) = lower($1) LIMIT 1`,
-    [email],
-  ).catch(() =>
-    // 004_hrx_auth.sql not applied yet: no account is HRX-managed
-    query<{ id: string; email: string; name: string; password_hash: string; role: UserRole; manager_code: string | null; is_active: boolean; hrx: boolean }>(
-      `SELECT id, email, name, password_hash, role, manager_code, is_active, FALSE AS hrx
-         FROM employee_relations_users WHERE lower(email) = lower($1) LIMIT 1`,
-      [email],
-    ),
-  );
-  const user = rows[0];
-  if (!user || !user.is_active || user.hrx) return null;
-  if (adminOnly && user.role !== "ADMIN") return null;
-  if (!(await bcrypt.compare(password, user.password_hash))) return null;
-  return {
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role,
-    managerCode: user.manager_code,
-    permissions: ROLE_PERMISSIONS[user.role],
-    hrxToken: null,
-  };
-}
-
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
   session: { strategy: "jwt" },
@@ -124,21 +84,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!parsed.success) throw new SignInError("invalid");
         const { email, password } = parsed.data;
 
-        if (!hrxEnabled()) {
-          const local = await fromLocal(email, password, false);
-          if (!local) throw new SignInError("invalid");
-          return local;
-        }
+        if (!hrxEnabled()) throw new SignInError("hrx_config");
 
         // HRX ERP is the source of truth: it checks the password, the ERC role and permissions.
-        let reason: SignInError;
         try {
           const s = await hrxLogin(email, password);
           return await fromHrx(s.token, s.identity, s.authorization);
         } catch (error) {
           if (error instanceof SignInError) throw error;
           const kind = error instanceof HrxError ? error.kind : "unavailable";
-          reason = new SignInError(
+          throw new SignInError(
             kind === "forbidden"
               ? "no_access"
               : kind === "not_found"
@@ -148,10 +103,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                   : "invalid",
           );
         }
-        // Break-glass: a local administrator can still sign in when HRX refuses or is down.
-        const admin = await fromLocal(email, password, true);
-        if (admin) return admin;
-        throw reason;
       },
     }),
     Credentials({
@@ -192,6 +143,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return token;
       }
       if (!token.id) return null;
+      if (!token.hrxToken) return null; // local accounts no longer exist: sign out old local sessions
 
       // HRX users: re-read role and permissions from HRX every few minutes. 401/403 = revoked.
       if (token.hrxToken && Date.now() - (token.hrxCheckedAt ?? 0) > HRX_RECHECK_MS) {

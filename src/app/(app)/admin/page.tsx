@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { hrxEnabled, lastHrxUsersSync } from "@/lib/hrx-server";
+import { refreshUsersFromHrx } from "@/lib/hrx-live";
 import { can } from "@/lib/rbac";
-import { listManagers } from "@/repositories/employees";
 import { listUsers } from "@/repositories/users";
 import { AdminView } from "./components/AdminView";
 
@@ -12,7 +11,8 @@ export default async function AdminPage() {
     redirect("/meetings");
   }
 
-  const [users, managers, lastSync] = await Promise.all([listUsers(), listManagers(), lastHrxUsersSync()]);
+  const issue = await refreshUsersFromHrx();
+  const users = await listUsers();
 
-  return <AdminView users={users} managers={managers} hrxOn={hrxEnabled()} lastSync={lastSync} />;
+  return <AdminView users={users} hrxIssue={issue !== null} />;
 }

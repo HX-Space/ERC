@@ -371,8 +371,3 @@ export async function setSyncState(key: string, value: string): Promise<void> {
     /* table not created yet: sync still works */
   }
 }
-
-/** ISO time of the last successful directory sync, or null. */
-export const lastHrxSync = () => getSyncState("hrx_employees_last_sync");
-/** ISO time of the last successful users sync, or null. */
-export const lastHrxUsersSync = () => getSyncState("hrx_users_last_sync");

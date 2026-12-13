@@ -1,3 +1,4 @@
+import { refreshEmployeesFromHrx } from "@/lib/hrx-live";
 import { requireView } from "@/lib/session";
 import { can, canAccessView } from "@/lib/rbac";
 import { FEEDBACK_CYCLE } from "@/lib/constants";
@@ -19,6 +20,7 @@ function daysBetween(fromIso: string, toIso: string): number {
 export default async function DashboardPage() {
   const user = await requireView("dashboard");
   const today = todayIso();
+  await refreshEmployeesFromHrx();
 
   const [meetings, followups, employees, managers] = await Promise.all([
     listMeetings(),
