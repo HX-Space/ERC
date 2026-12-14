@@ -128,35 +128,6 @@ export interface DirectoryRow {
   status: "Active" | "Inactive";
 }
 
-export async function upsertManager(input: ManagerRecord): Promise<void> {
-  await query(
-    `INSERT INTO employee_relations_managers (code, name, title) VALUES ($1, $2, $3)
-     ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, title = EXCLUDED.title`,
-    [input.code, input.name, input.title],
-  );
-}
-
-export async function upsertEmployee(input: DirectoryRow): Promise<void> {
-  await query(
-    `INSERT INTO employee_relations_employees (code, name, title, department, unit, team, manager_code, status)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-     ON CONFLICT (code) DO UPDATE SET
-       name = EXCLUDED.name, title = EXCLUDED.title, department = EXCLUDED.department,
-       unit = EXCLUDED.unit, team = EXCLUDED.team, manager_code = EXCLUDED.manager_code,
-       status = EXCLUDED.status`,
-    [
-      input.code,
-      input.name,
-      input.title,
-      input.department,
-      input.unit,
-      input.team,
-      input.managerCode,
-      input.status,
-    ],
-  );
-}
-
 /** Imports managers then employees in one transaction: all rows or none. */
 export async function importDirectory(
   managers: ManagerRecord[],
@@ -186,11 +157,4 @@ export async function importDirectory(
     }
     return { managers: managers.length, employees: employees.length, created };
   });
-}
-
-export async function setEmployeeStatus(
-  code: string,
-  status: "Active" | "Inactive",
-): Promise<void> {
-  await query(`UPDATE employee_relations_employees SET status = $2 WHERE code = $1`, [code, status]);
 }

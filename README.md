@@ -61,8 +61,7 @@ Permissions helpers live in `src/lib/rbac.ts` (create meetings, close follow-ups
 ### Directory
 
 - Browse and search everyone (ER and Admin)
-- Admin: **Import CSV** (create or update; nothing is deleted), **Add manager**, **Add employee**, and an Active / Inactive switch per person
-- CSV columns: `code,name,title,department,unit,team,manager_code,manager_name,manager_title,status` (status optional, defaults to Active)
+- Read only: employees are added, changed and deactivated in HRX ERP
 
 ### Analytics (HR / Admin)
 
@@ -79,7 +78,7 @@ Permissions helpers live in `src/lib/rbac.ts` (create meetings, close follow-ups
 ### Admin
 
 - Lists the people HRX ERP allows into ERC, read from HRX each time the page opens; accounts and passwords live in HRX only
-- Disable / enable accounts (an admin cannot disable themself)
+- Read only: roles and access are changed in HRX ERP
 
 ### Shell & UX
 

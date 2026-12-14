@@ -33,34 +33,6 @@ export async function listUsers(): Promise<UserRecord[]> {
   return result.rows.map(mapUser);
 }
 
-export async function updateUserRole(
-  id: string,
-  role: UserRole,
-  managerCode: string | null,
-): Promise<UserRecord> {
-  const result = await query<UserRow>(
-    `UPDATE employee_relations_users
-     SET role = $2, manager_code = $3, updated_at = NOW()
-     WHERE id = $1
-     RETURNING id, email, name, role, manager_code, is_active, created_at`,
-    [id, role, managerCode],
-  );
-  return mapUser(result.rows[0]);
-}
-
-export async function setUserActive(
-  id: string,
-  isActive: boolean,
-): Promise<UserRecord> {
-  const result = await query<UserRow>(
-    `UPDATE employee_relations_users SET is_active = $2, updated_at = NOW()
-     WHERE id = $1
-     RETURNING id, email, name, role, manager_code, is_active, created_at`,
-    [id, isActive],
-  );
-  return mapUser(result.rows[0]);
-}
-
 /* ---------- Users that come from HRX ERP ---------- */
 
 export interface HrxUserInput {
@@ -118,16 +90,6 @@ export async function upsertHrxUser(input: HrxUserInput): Promise<string> {
     );
     return id;
   });
-}
-
-/** True when this account is managed by HRX (it then cannot use an ERC password). */
-export async function isHrxUser(id: string): Promise<boolean> {
-  try {
-    const { rows } = await query(`SELECT 1 FROM employee_relations_user_hrx WHERE user_id = $1`, [id]);
-    return rows.length > 0;
-  } catch {
-    return false; // 004_hrx_auth.sql not applied yet
-  }
 }
 
 /** Applies a fresh role / permission read from HRX to an existing HRX account. */
