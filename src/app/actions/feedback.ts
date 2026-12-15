@@ -8,12 +8,11 @@ import { getT } from "@/lib/i18n-server";
 import { saveFeedback } from "@/repositories/feedback";
 import { HrxError } from "@/lib/hrx-server";
 import { hrxFailure } from "@/lib/hrx-erc";
-import { withHrxLog } from "@/lib/hrx-log";
 import type { FeedbackAiSummary, FeedbackMode, FeedbackStatus } from "@/types";
 import type { PendingAttachment } from "@/lib/attachments";
 import { checkUploads } from "@/lib/attachments-server";
 
-async function saveFeedbackRun(input: {
+export async function saveFeedbackAction(input: {
   employeeCode: string;
   managerCode: string;
   mode: FeedbackMode;
@@ -89,8 +88,4 @@ async function saveFeedbackRun(input: {
   revalidatePath("/employees");
   revalidatePath("/dashboard");
   return { ok: true };
-}
-
-export async function saveFeedbackAction(input: Parameters<typeof saveFeedbackRun>[0]) {
-  return withHrxLog(() => saveFeedbackRun(input));
 }

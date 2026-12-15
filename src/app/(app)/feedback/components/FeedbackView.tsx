@@ -6,7 +6,6 @@ import type { PendingAttachment } from "@/lib/attachments";
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { organizeFeedbackAction } from "@/app/actions/ai";
-import { printHrxLog } from "@/components/hrx-console";
 import { saveFeedbackAction } from "@/app/actions/feedback";
 import { useLang, useT } from "@/components/i18n/lang";
 import { Button } from "@/components/ui/button";
@@ -149,7 +148,6 @@ export function FeedbackView({
         existing && existing.status === "Draft" ? existing.id : undefined,
       attachments: voice ? [...files, voice] : files,
     });
-    printHrxLog(result.hrxLog);
     setSaving(false);
     if (!result.ok) {
       toast(result.error);

@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import { Monitor, Phone } from "lucide-react";
 import { assistMeetingAction } from "@/app/actions/ai";
-import { printHrxLog } from "@/components/hrx-console";
 import { createMeetingAction } from "@/app/actions/meetings";
 import { Button } from "@/components/ui/button";
 import { useLang, useT } from "@/components/i18n/lang";
@@ -163,7 +162,6 @@ export function MeetingFormDrawer({
       followups: form.followups,
       attachments: form.attachments,
     });
-    printHrxLog(result.hrxLog);
     setSaving(false);
 
     if (!result.ok) {

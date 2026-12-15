@@ -1,4 +1,3 @@
-import { HrxPageLog } from "@/components/hrx-page-log";
 import { auth } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { listFollowups } from "@/repositories/followups";
@@ -14,22 +13,18 @@ export default async function FollowupsPage({
 }) {
   const session = await auth();
   const { filter } = await searchParams;
-  const initialFilter =
-    FILTERS.find((f) => f.toLowerCase() === filter?.toLowerCase()) ?? "Open";
+  const initialFilter = FILTERS.find((f) => f.toLowerCase() === filter?.toLowerCase()) ?? "Open";
   const [followups, attachmentsOn] = await Promise.all([
     listFollowups(),
     attachmentsEnabled(),
   ]);
 
   return (
-    <>
-      <FollowupsView
-        followups={followups}
-        canClose={can(session!.user, "erc.followups.close")}
-        initialFilter={initialFilter}
-        attachmentsOn={attachmentsOn}
-      />
-      <HrxPageLog />
-    </>
+    <FollowupsView
+      followups={followups}
+      canClose={can(session!.user, "erc.followups.close")}
+      initialFilter={initialFilter}
+      attachmentsOn={attachmentsOn}
+    />
   );
 }

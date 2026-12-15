@@ -8,9 +8,8 @@ import { closeFollowup } from "@/repositories/followups";
 import type { PendingAttachment } from "@/lib/attachments";
 import { checkUploads } from "@/lib/attachments-server";
 import { hrxFailure } from "@/lib/hrx-erc";
-import { withHrxLog } from "@/lib/hrx-log";
 
-async function closeFollowupRun(
+export async function closeFollowupAction(
   id: string,
   note: string,
   attachments?: PendingAttachment[],
@@ -38,12 +37,4 @@ async function closeFollowupRun(
   revalidatePath("/analytics");
   revalidatePath("/dashboard");
   return { ok: true };
-}
-
-export async function closeFollowupAction(
-  id: string,
-  note: string,
-  attachments?: PendingAttachment[],
-) {
-  return withHrxLog(() => closeFollowupRun(id, note, attachments));
 }

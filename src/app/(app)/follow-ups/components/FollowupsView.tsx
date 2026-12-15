@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import { CircleCheck } from "lucide-react";
 import { motion } from "framer-motion";
-import { printHrxLog } from "@/components/hrx-console";
 import { closeFollowupAction } from "@/app/actions/followups";
 import { Panel, PanelHeader } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
@@ -69,7 +68,6 @@ export function FollowupsView({
     if (!closing) return;
     setPending(true);
     const result = await closeFollowupAction(closing.id, note, attachments);
-    printHrxLog(result.hrxLog);
     setPending(false);
     if (!result.ok) {
       toast(result.error);
