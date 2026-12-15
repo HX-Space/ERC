@@ -1,15 +1,10 @@
 import { auth } from "@/lib/auth";
 import { can } from "@/lib/rbac";
-import {
-  listDepartments,
-  listEmployees,
-  listTitles,
-} from "@/repositories/employees";
 import { listFeedbackForEmployee } from "@/repositories/feedback";
 import { listFollowupsForEmployee } from "@/repositories/followups";
 import { listMeetingsForEmployee } from "@/repositories/meetings";
 import { withAttachments } from "@/lib/attachments-server";
-import { refreshEmployeesFromHrx } from "@/lib/hrx-live";
+import { hrxEmployees } from "@/lib/hrx-live";
 import { EmployeesView } from "./components/EmployeesView";
 
 export default async function EmployeesPage({
@@ -19,12 +14,9 @@ export default async function EmployeesPage({
 }) {
   const session = await auth();
   const params = await searchParams;
-  await refreshEmployeesFromHrx();
-  const employees = await listEmployees();
+  const { employees, departments, titles } = await hrxEmployees();
   const code = params.code || employees[0]?.code || "";
-  const [departments, titles, meetings, feedback, followups] = await Promise.all([
-    listDepartments(),
-    listTitles(),
+  const [meetings, feedback, followups] = await Promise.all([
     code ? listMeetingsForEmployee(code).then((r) => withAttachments("meeting", r)) : Promise.resolve([]),
     code ? listFeedbackForEmployee(code).then((r) => withAttachments("feedback", r)) : Promise.resolve([]),
     code ? listFollowupsForEmployee(code).then((r) => withAttachments("followup", r)) : Promise.resolve([]),

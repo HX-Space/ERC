@@ -94,27 +94,6 @@ export async function getEmployee(
   return result.rows[0] ? mapEmployee(result.rows[0]) : null;
 }
 
-export async function listDepartments(): Promise<string[]> {
-  const result = await query<{ department: string }>(
-    `SELECT DISTINCT department FROM employee_relations_employees ORDER BY department`,
-  );
-  return result.rows.map((r) => r.department);
-}
-
-export async function listTitles(department?: string): Promise<string[]> {
-  if (department) {
-    const result = await query<{ title: string }>(
-      `SELECT DISTINCT title FROM employee_relations_employees WHERE department = $1 ORDER BY title`,
-      [department],
-    );
-    return result.rows.map((r) => r.title);
-  }
-  const result = await query<{ title: string }>(
-    `SELECT DISTINCT title FROM employee_relations_employees ORDER BY title`,
-  );
-  return result.rows.map((r) => r.title);
-}
-
 /* ---------- Writes (admin) ---------- */
 
 export interface DirectoryRow {

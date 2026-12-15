@@ -1,7 +1,8 @@
 import { cache } from "react";
 import { HrxError, fetchErcEmployees, fetchErcUsers, getSyncState, hrxEnabled, setSyncState, toDirectory } from "@/lib/hrx-server";
 import { currentHrxToken } from "@/lib/hrx-session";
-import { importDirectory, listEmployees, type DirectoryRow } from "@/repositories/employees";
+import { importDirectory, listEmployees, listManagers, type DirectoryRow } from "@/repositories/employees";
+import type { EmployeeRecord, ManagerRecord } from "@/types";
 import { upsertHrxUser } from "@/repositories/users";
 
 /** Why a live read from HRX failed, or null when it worked. */
@@ -12,29 +13,51 @@ function issueOf(error: unknown): HrxReadIssue {
   return kind === "auth" || kind === "forbidden" ? "denied" : "unavailable";
 }
 
+export interface HrxEmployees {
+  issue: HrxReadIssue;
+  employees: EmployeeRecord[];
+  managers: ManagerRecord[];
+  departments: string[];
+  titles: string[];
+}
+
+const sortedSet = (values: string[]) => [...new Set(values.filter((v) => v && v !== "—"))].sort();
+
 /**
- * Reads the employees the signed-in person may see from HRX on every page load and
- * refreshes ERC's copy, which meetings and feedback still reference until HRX stores them.
- * If HRX cannot be reached the page shows the last copy. Runs once per request.
+ * The employees HRX returns for the signed-in person, read when a page opens (once per request).
+ * Every list and dropdown on the page is built from this, so a person only sees who HRX allows.
+ * ERC's stored copy is refreshed because meetings and feedback still reference it.
  */
-export const refreshEmployeesFromHrx = cache(async (): Promise<HrxReadIssue> => {
-  if (!hrxEnabled()) return "unavailable";
+export const hrxEmployees = cache(async (): Promise<HrxEmployees> => {
+  const empty = (issue: HrxReadIssue): HrxEmployees => ({ issue, employees: [], managers: [], departments: [], titles: [] });
+  if (!hrxEnabled()) return empty("unavailable");
   const token = await currentHrxToken();
-  if (!token) return "denied";
+  if (!token) return empty("denied");
   try {
     const rows = await fetchErcEmployees(token);
+    const stored = await listEmployees();
     const known = new Map<string, DirectoryRow>(
-      (await listEmployees()).map((e) => [
+      stored.map((e) => [
         e.code,
         { code: e.code, name: e.name, title: e.title, department: e.department, unit: e.unit, team: e.team, managerCode: e.managerCode, status: e.status },
       ]),
     );
-    const { managers, employees } = toDirectory(rows, known);
-    if (employees.length) await importDirectory(managers, employees);
-    return null;
+    const { managers, employees: fromHrx } = toDirectory(rows, known);
+    if (fromHrx.length) await importDirectory(managers, fromHrx);
+
+    const codes = new Set(fromHrx.map((e) => e.code));
+    const employees = (await listEmployees()).filter((e) => codes.has(e.code));
+    const managerCodes = new Set(employees.map((e) => e.managerCode));
+    return {
+      issue: null,
+      employees,
+      managers: (await listManagers()).filter((m) => managerCodes.has(m.code)),
+      departments: sortedSet(employees.map((e) => e.department)),
+      titles: sortedSet(employees.map((e) => e.title)),
+    };
   } catch (error) {
     console.warn(`[hrx] live employee read failed: ${error instanceof HrxError ? error.kind : "error"}`);
-    return issueOf(error);
+    return empty(issueOf(error));
   }
 });
 

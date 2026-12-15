@@ -1,11 +1,10 @@
-import { refreshEmployeesFromHrx } from "@/lib/hrx-live";
+import { hrxEmployees } from "@/lib/hrx-live";
 import { requireView } from "@/lib/session";
 import { can, canAccessView } from "@/lib/rbac";
 import { FEEDBACK_CYCLE } from "@/lib/constants";
 import { buildAnalytics } from "@/lib/analytics";
 import { avgPulse } from "@/lib/pulse";
 import { addDaysIso, todayIso } from "@/lib/format";
-import { listEmployees, listManagers } from "@/repositories/employees";
 import { listFeedbackForManager } from "@/repositories/feedback";
 import { listFollowups } from "@/repositories/followups";
 import { listMeetings } from "@/repositories/meetings";
@@ -20,13 +19,10 @@ function daysBetween(fromIso: string, toIso: string): number {
 export default async function DashboardPage() {
   const user = await requireView("dashboard");
   const today = todayIso();
-  await refreshEmployeesFromHrx();
-
-  const [meetings, followups, employees, managers] = await Promise.all([
+  const [{ employees, managers }, meetings, followups] = await Promise.all([
+    hrxEmployees(),
     listMeetings(),
     listFollowups(),
-    listEmployees(),
-    listManagers(),
   ]);
   const feedbackByManager = await Promise.all(
     managers.map((m) => listFeedbackForManager(m.code, FEEDBACK_CYCLE)),

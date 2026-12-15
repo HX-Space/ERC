@@ -171,7 +171,7 @@ function DueLine({ items: all, today, t, lang }: { items: DueItem[]; today: stri
             className="relative grid min-h-[48px] grid-cols-[minmax(0,1fr)_96px] items-center gap-x-4 border-t border-rule transition-colors hover:bg-surface-2 sm:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_96px]"
           >
             <div role="cell" className="min-w-0 py-1.5">
-              <Link href={historyHref(f.codes)} className={cn("block truncate text-[14px] text-ink", STRETCH)} title={f.item}>
+              <Link prefetch={false} href={historyHref(f.codes)} className={cn("block truncate text-[14px] text-ink", STRETCH)} title={f.item}>
                 {f.item}
               </Link>
               <p className="truncate text-[12px] text-muted">
@@ -226,7 +226,7 @@ function DueLine({ items: all, today, t, lang }: { items: DueItem[]; today: stri
             `${plural(lang, hidden, FOLLOW_UP)} مفتوحة أخرى ذات مواعيد لاحقة`,
           )}{" "}
           ·{" "}
-          <Link href="/follow-ups" className="font-medium text-ink hover:text-accent">
+          <Link prefetch={false} href="/follow-ups" className="font-medium text-ink hover:text-accent">
             {t(`Review all ${all.length}`, `مراجعة الكل ${all.length}`)}
           </Link>
         </p>
@@ -269,7 +269,7 @@ export async function DashboardView({ data }: { data: DashboardData }) {
         </div>
         <div className="flex items-center gap-2">
           {data.canCreate ? (
-            <Link
+            <Link prefetch={false}
               href="/meetings"
               className="inline-flex h-9 items-center gap-2 rounded-[6px] border border-line-2 bg-surface px-3.5 text-[13px] font-medium text-ink transition-colors hover:bg-surface-2"
             >
@@ -277,7 +277,7 @@ export async function DashboardView({ data }: { data: DashboardData }) {
               {t("New meeting", "اجتماع جديد")}
             </Link>
           ) : null}
-          <Link
+          <Link prefetch={false}
             href="/follow-ups"
             className="inline-flex h-9 items-center gap-2 rounded-[6px] bg-primary px-3.5 text-[13px] font-medium text-primary-ink transition-opacity hover:opacity-90"
           >
@@ -292,14 +292,14 @@ export async function DashboardView({ data }: { data: DashboardData }) {
         aria-label={t("Key figures", "المؤشرات الرئيسية")}
         className="grid grid-cols-2 overflow-hidden rounded-[var(--radius)] border border-line lg:grid-cols-4 [&>*]:border-line [&>*]:px-5 [&>*]:py-4"
       >
-        <Link href="/follow-ups?filter=Open" className="block border-e border-b transition-colors hover:bg-surface-2 lg:border-b-0">
+        <Link prefetch={false} href="/follow-ups?filter=Open" className="block border-e border-b transition-colors hover:bg-surface-2 lg:border-b-0">
           <KpiBody
             label={t("Open follow-ups", "المتابعات المفتوحة")}
             value={data.open.length}
             note={t(`${data.dueThisWeek} due in the next 7 days`, `${data.dueThisWeek} مستحقة خلال 7 أيام`)}
           />
         </Link>
-        <Link href="/follow-ups?filter=Overdue" className="block border-b transition-colors hover:bg-surface-2 lg:border-e lg:border-b-0">
+        <Link prefetch={false} href="/follow-ups?filter=Overdue" className="block border-b transition-colors hover:bg-surface-2 lg:border-e lg:border-b-0">
           <KpiBody
             label={t("Past target", "تجاوزت الموعد المستهدف")}
             value={data.overdueCount}
@@ -314,7 +314,7 @@ export async function DashboardView({ data }: { data: DashboardData }) {
             }
           />
         </Link>
-        <Link href={meetingsHref} className="block border-e transition-colors hover:bg-surface-2">
+        <Link prefetch={false} href={meetingsHref} className="block border-e transition-colors hover:bg-surface-2">
           <KpiBody
             label={t("Meetings, last 30 days", "الاجتماعات خلال آخر 30 يوماً")}
             value={data.meetingsLast30}
@@ -331,7 +331,7 @@ export async function DashboardView({ data }: { data: DashboardData }) {
             }
           />
         </Link>
-        <Link href={data.canAnalytics ? "/analytics" : "/employees"} className="block transition-colors hover:bg-surface-2">
+        <Link prefetch={false} href={data.canAnalytics ? "/analytics" : "/employees"} className="block transition-colors hover:bg-surface-2">
           <KpiBody
             label={t("Average pulse, 90 days", "متوسط النبض خلال 90 يوماً")}
             value={
@@ -379,7 +379,7 @@ export async function DashboardView({ data }: { data: DashboardData }) {
                 {data.departments.map((d) => (
                   <li key={d.department} className="relative border-t border-rule py-2.5 first:border-t-0 first:pt-0">
                     <div className="flex items-baseline justify-between gap-3">
-                      <Link
+                      <Link prefetch={false}
                         href={data.canAnalytics ? `/analytics?department=${encodeURIComponent(d.department)}` : "/meetings"}
                         className={cn("truncate text-[14px] text-ink hover:text-accent", STRETCH)}
                       >
@@ -416,7 +416,7 @@ export async function DashboardView({ data }: { data: DashboardData }) {
                   {data.canAnalytics ? (
                     <>
                       {" · "}
-                      <Link href="/analytics" className="font-medium text-ink hover:text-accent">
+                      <Link prefetch={false} href="/analytics" className="font-medium text-ink hover:text-accent">
                         {t("Analytics", "التحليلات")}
                       </Link>
                     </>
@@ -440,7 +440,7 @@ export async function DashboardView({ data }: { data: DashboardData }) {
       <div className="grid gap-6 xl:grid-cols-3">
         <Panel className="xl:col-span-2">
           <PanelHeader title={t("Recent meetings", "الاجتماعات الأخيرة")}>
-            <Link
+            <Link prefetch={false}
               href={meetingsHref}
               className="inline-flex items-center gap-1 text-[13px] font-medium text-ink hover:text-accent"
             >
@@ -474,7 +474,7 @@ export async function DashboardView({ data }: { data: DashboardData }) {
                 {data.recent.map((m) => (
                   <tr key={m.id} className="relative" data-clickable="true">
                     <td className="mono whitespace-nowrap text-muted">
-                      <Link
+                      <Link prefetch={false}
                         href={historyHref(m.codes)}
                         className={STRETCH}
                         aria-label={t(
@@ -532,7 +532,7 @@ export async function DashboardView({ data }: { data: DashboardData }) {
                   <li key={m.code} className="relative border-t border-rule py-2.5">
                     <div className="flex items-baseline justify-between gap-3">
                       {data.canFeedback ? (
-                        <Link
+                        <Link prefetch={false}
                           href={`/feedback?mgr=${encodeURIComponent(m.code)}`}
                           className={cn("min-w-0 truncate text-[14px] text-ink hover:text-accent", STRETCH)}
                         >

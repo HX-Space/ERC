@@ -245,20 +245,9 @@ export async function hrxLogout(token: string): Promise<void> {
 
 /* ---------- Employees the signed-in person may see (directory) ---------- */
 
-export async function fetchErcEmployees(token: string, keyword?: string): Promise<Json[]> {
-  const rows: Json[] = [];
-  let url: string | null = null;
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const params = new URLSearchParams({ page: String(page), per_page: String(PER_PAGE) });
-    if (keyword) params.set("keyword", keyword);
-    const body = await call(url ?? `/api/v1/erc/employees?${params}`, { bearer: token });
-    const got = rowsOf(body);
-    rows.push(...got);
-    url = nextUrlOf(body);
-    if (!url && !hasMorePages(body, page, got.length)) break;
-    if (!got.length) break;
-  }
-  return rows;
+/** One call, always `?page=1&per_page=500`: HRX returns everyone this person may see. */
+export async function fetchErcEmployees(token: string): Promise<Json[]> {
+  return rowsOf(await call("/api/v1/erc/employees?page=1&per_page=500", { bearer: token }));
 }
 
 /**

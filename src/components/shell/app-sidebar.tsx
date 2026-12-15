@@ -103,7 +103,7 @@ function NavList({
                 const showCount = item.view === "follow-ups" && overdueCount > 0;
                 return (
                   <li key={item.href}>
-                    <Link
+                    <Link prefetch={false}
                       href={item.href}
                       title={collapsed ? t(item.label, item.labelAr) : undefined}
                       aria-label={
