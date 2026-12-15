@@ -1,3 +1,4 @@
+import { HrxPageLog } from "@/components/hrx-page-log";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { can, viewsFor } from "@/lib/rbac";
@@ -18,7 +19,9 @@ export default async function AppLayout({
   if (!session?.user) redirect("/login");
 
   const lang = await getLang();
-  const followups = can(session.user, "erc.followups.view") ? await listFollowups() : [];
+  const followups = can(session.user, "erc.followups.view")
+    ? await listFollowups()
+    : [];
   const overdueCount = followups.filter((f) => isOverdue(f)).length;
   const items = viewsFor(session.user);
   const todayLabel = new Date().toLocaleDateString(localeFor(lang), {
@@ -35,11 +38,14 @@ export default async function AppLayout({
       overdueCount={overdueCount}
       userName={session.user.name ?? session.user.email ?? ""}
       roleLabel={
-        lang === "ar" ? ROLE_LABELS_AR[session.user.role] : ROLE_LABELS[session.user.role]
+        lang === "ar"
+          ? ROLE_LABELS_AR[session.user.role]
+          : ROLE_LABELS[session.user.role]
       }
       todayLabel={todayLabel}
     >
       {children}
+      <HrxPageLog />
     </AppShell>
   );
 }

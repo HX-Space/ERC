@@ -10,9 +10,10 @@ import { cleanRichText } from "@/lib/rich-text-server";
 import type { PendingAttachment } from "@/lib/attachments";
 import { checkUploads } from "@/lib/attachments-server";
 import { hrxFailure } from "@/lib/hrx-erc";
+import { withHrxLog } from "@/lib/hrx-log";
 import type { CreateMeetingInput, MeetingChannel, MeetingType, PulseScores } from "@/types";
 
-export async function createMeetingAction(input: {
+async function createMeetingRun(input: {
   meetingDate: string;
   meetingType: MeetingType;
   channel: MeetingChannel;
@@ -73,4 +74,8 @@ export async function createMeetingAction(input: {
   revalidatePath("/analytics");
   revalidatePath("/dashboard");
   return { ok: true, id: meeting.id };
+}
+
+export async function createMeetingAction(input: Parameters<typeof createMeetingRun>[0]) {
+  return withHrxLog(() => createMeetingRun(input));
 }

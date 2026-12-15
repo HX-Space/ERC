@@ -1,3 +1,4 @@
+import { HrxPageLog } from "@/components/hrx-page-log";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { refreshUsersFromHrx } from "@/lib/hrx-live";
@@ -14,5 +15,10 @@ export default async function AdminPage() {
   const issue = await refreshUsersFromHrx();
   const users = await listUsers();
 
-  return <AdminView users={users} hrxIssue={issue !== null} />;
+  return (
+    <>
+      <AdminView users={users} hrxIssue={issue !== null} />
+      <HrxPageLog />
+    </>
+  );
 }

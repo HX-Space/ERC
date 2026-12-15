@@ -1,3 +1,4 @@
+import { HrxPageLog } from "@/components/hrx-page-log";
 import { hrxEmployees } from "@/lib/hrx-live";
 import { requireView } from "@/lib/session";
 import { can, canAccessView } from "@/lib/rbac";
@@ -11,8 +12,16 @@ import { listMeetings } from "@/repositories/meetings";
 import { DashboardView, type DashboardData } from "./components/DashboardView";
 
 function daysBetween(fromIso: string, toIso: string): number {
-  const a = Date.UTC(+fromIso.slice(0, 4), +fromIso.slice(5, 7) - 1, +fromIso.slice(8, 10));
-  const b = Date.UTC(+toIso.slice(0, 4), +toIso.slice(5, 7) - 1, +toIso.slice(8, 10));
+  const a = Date.UTC(
+    +fromIso.slice(0, 4),
+    +fromIso.slice(5, 7) - 1,
+    +fromIso.slice(8, 10),
+  );
+  const b = Date.UTC(
+    +toIso.slice(0, 4),
+    +toIso.slice(5, 7) - 1,
+    +toIso.slice(8, 10),
+  );
   return Math.round((b - a) / 86_400_000);
 }
 
@@ -30,7 +39,9 @@ export default async function DashboardPage() {
     can(user, "erc.feedback.any_team") || can(user, "erc.feedback.own_team")
       ? await listFeedbackForCycle(FEEDBACK_CYCLE)
       : [];
-  const feedbackByManager = managers.map((m) => cycleFeedback.filter((f) => f.managerCode === m.code));
+  const feedbackByManager = managers.map((m) =>
+    cycleFeedback.filter((f) => f.managerCode === m.code),
+  );
 
   // Names in code order, so the first name shown is the employee a click opens.
   const nameOf = new Map(employees.map((e) => [e.code, e.name]));
@@ -56,8 +67,12 @@ export default async function DashboardPage() {
   /* Meetings: the last 30 days against the 30 before. */
   const since30 = addDaysIso(today, -30);
   const since60 = addDaysIso(today, -60);
-  const last30 = meetings.filter((m) => m.meetingDate >= since30 && m.meetingDate <= today).length;
-  const prior30 = meetings.filter((m) => m.meetingDate >= since60 && m.meetingDate < since30).length;
+  const last30 = meetings.filter(
+    (m) => m.meetingDate >= since30 && m.meetingDate <= today,
+  ).length;
+  const prior30 = meetings.filter(
+    (m) => m.meetingDate >= since60 && m.meetingDate < since30,
+  ).length;
 
   /* Pulse: individual reviews in the last 90 days. */
   const since90 = addDaysIso(today, -90);
@@ -65,18 +80,38 @@ export default async function DashboardPage() {
     .filter((m) => m.meetingDate >= since90)
     .map((m) => avgPulse(m.pulse))
     .filter((v): v is number => v != null);
-  const pulseAvg = pulses.length ? pulses.reduce((a, b) => a + b, 0) / pulses.length : null;
+  const pulseAvg = pulses.length
+    ? pulses.reduce((a, b) => a + b, 0) / pulses.length
+    : null;
 
   /* Concerns by department and recurring themes (same scan as Analytics). */
-  const analytics = buildAnalytics(meetings, followups, { department: "", period: "90" }, today);
+  const analytics = buildAnalytics(
+    meetings,
+    followups,
+    { department: "", period: "90" },
+    today,
+  );
 
   /* Manager feedback cycle: submitted against active team size. */
   const feedback = managers
     .map((m, i) => {
-      const team = employees.filter((e) => e.managerCode === m.code && e.status === "Active").length;
-      const submitted = feedbackByManager[i].filter((f) => f.status === "Submitted").length;
-      const drafts = feedbackByManager[i].filter((f) => f.status === "Draft").length;
-      return { code: m.code, name: m.name, title: m.title, team, submitted, drafts };
+      const team = employees.filter(
+        (e) => e.managerCode === m.code && e.status === "Active",
+      ).length;
+      const submitted = feedbackByManager[i].filter(
+        (f) => f.status === "Submitted",
+      ).length;
+      const drafts = feedbackByManager[i].filter(
+        (f) => f.status === "Draft",
+      ).length;
+      return {
+        code: m.code,
+        name: m.name,
+        title: m.title,
+        team,
+        submitted,
+        drafts,
+      };
     })
     .filter((m) => m.team > 0)
     .sort((a, b) => b.submitted / b.team - a.submitted / a.team);
@@ -103,7 +138,9 @@ export default async function DashboardPage() {
       team: m.team,
       type: m.meetingType,
       pulse: avgPulse(m.pulse),
-      openFollowups: followups.filter((f) => f.meetingId === m.id && f.status === "Open").length,
+      openFollowups: followups.filter(
+        (f) => f.meetingId === m.id && f.status === "Open",
+      ).length,
     })),
     totalMeetings: meetings.length,
     feedback,
@@ -116,5 +153,10 @@ export default async function DashboardPage() {
     canHistory: canAccessView(user, "employees"),
   };
 
-  return <DashboardView data={data} />;
+  return (
+    <>
+      <DashboardView data={data} />
+      <HrxPageLog />
+    </>
+  );
 }

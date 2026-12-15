@@ -1,4 +1,5 @@
 import { query } from "@/lib/db";
+import { recordHrxCall } from "@/lib/hrx-log";
 import { isPermission, type Permission } from "@/lib/permissions";
 import type { DirectoryRow } from "@/repositories/employees";
 import type { ManagerRecord, UserRole } from "@/types";
@@ -54,7 +55,11 @@ export async function call(
   // Never send credentials or tokens to another host (e.g. a pagination link pointing elsewhere).
   if (new URL(url).origin !== new URL(cfg.base).origin) throw new HrxError("bad_response");
   const method = opts.method ?? "GET";
-  const where = `${method} ${new URL(url).pathname}`; // never the query, credentials or token
+  const shown = new URL(url);
+  const logged = `${shown.pathname}${shown.search}`; // what the HRX log shows (no host, no token)
+  const started = Date.now();
+  const log = (status: number | null, response?: unknown) =>
+    recordHrxCall({ method, url: logged, status, ms: Date.now() - started, request: opts.body, response });
   let res: Response;
   try {
     res = await fetch(url, {
@@ -70,20 +75,18 @@ export async function call(
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch (error) {
-    console.warn(`[hrx] ${where} -> no response (${error instanceof Error ? error.name : "error"})`);
+    log(null, { error: error instanceof Error ? error.name : "error" });
     throw new HrxError("unavailable");
   }
   let detail = "";
   if (!res.ok) {
     // HRX's own error text (e.g. "Invalid integration credentials.") tells the causes apart.
-    detail = await res
-      .json()
-      .then((b: Json) => {
-        const firstError = Object.values(obj(b.errors) ?? {}).flat()[0];
-        return str(firstError ?? b.msg ?? b.message ?? b.error).slice(0, 200);
-      })
-      .catch(() => "");
-    console.warn(`[hrx] ${where} -> ${res.status}${detail ? ` "${detail}"` : ""}`);
+    const errorBody: Json | null = await res.json().catch(() => null);
+    if (errorBody) {
+      const firstError = Object.values(obj(errorBody.errors) ?? {}).flat()[0];
+      detail = str(firstError ?? errorBody.msg ?? errorBody.message ?? errorBody.error).slice(0, 200);
+    }
+    log(res.status, errorBody ?? "(not JSON)");
   }
   if (res.status === 401) throw new HrxError("auth", detail);
   if (res.status === 403) throw new HrxError("forbidden", detail);
@@ -92,9 +95,11 @@ export async function call(
   if (res.status === 422) throw new HrxError("invalid", detail);
   if (!res.ok) throw new HrxError("unavailable", detail);
   try {
-    return (await res.json()) as Json;
+    const body = (await res.json()) as Json;
+    log(res.status, body);
+    return body;
   } catch {
-    console.warn(`[hrx] ${where} -> ${res.status} but the body is not JSON`);
+    log(res.status, "(not JSON)");
     throw new HrxError("bad_response");
   }
 }

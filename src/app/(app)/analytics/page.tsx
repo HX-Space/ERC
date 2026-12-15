@@ -1,3 +1,4 @@
+import { HrxPageLog } from "@/components/hrx-page-log";
 import { hrxEmployees } from "@/lib/hrx-live";
 import { listFollowups } from "@/repositories/followups";
 import { listMeetings } from "@/repositories/meetings";
@@ -16,12 +17,15 @@ export default async function AnalyticsPage({
   ]);
 
   return (
-    <AnalyticsView
-      meetings={meetings}
-      followups={followups}
-      employees={employees}
-      departments={departments}
-      initialDepartment={departments.includes(department) ? department : ""}
-    />
+    <>
+      <AnalyticsView
+        meetings={meetings}
+        followups={followups}
+        employees={employees}
+        departments={departments}
+        initialDepartment={departments.includes(department) ? department : ""}
+      />
+      <HrxPageLog />
+    </>
   );
 }
