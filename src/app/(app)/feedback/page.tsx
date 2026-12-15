@@ -2,8 +2,8 @@ import { hrxEmployees } from "@/lib/hrx-live";
 import { auth } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { FEEDBACK_CYCLE } from "@/lib/constants";
-import { listFeedbackForManager } from "@/repositories/feedback";
-import { attachmentsEnabled, withAttachments } from "@/lib/attachments-server";
+import { listFeedbackForCycle } from "@/repositories/feedback";
+import { attachmentsEnabled } from "@/lib/attachments-server";
 import { FeedbackView } from "./components/FeedbackView";
 
 export default async function FeedbackPage({
@@ -23,7 +23,7 @@ export default async function FeedbackPage({
   const team = employees.filter((e) => e.managerCode === managerCode && e.status === "Active");
   const [feedback, attachmentsOn] = await Promise.all([
     managerCode
-      ? listFeedbackForManager(managerCode, FEEDBACK_CYCLE).then((r) => withAttachments("feedback", r))
+      ? listFeedbackForCycle(FEEDBACK_CYCLE, can(session!.user, "erc.feedback.any_team") ? managerCode : undefined)
       : Promise.resolve([]),
     attachmentsEnabled(),
   ]);

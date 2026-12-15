@@ -4,20 +4,16 @@ import { can } from "@/lib/rbac";
 import { isOverdue } from "@/lib/followups";
 import { listFollowups } from "@/repositories/followups";
 import { listMeetings } from "@/repositories/meetings";
-import { attachmentsEnabled, withAttachments } from "@/lib/attachments-server";
+import { attachmentsEnabled } from "@/lib/attachments-server";
 import { MeetingsView } from "./components/MeetingsView";
 
 export default async function MeetingsPage() {
   const session = await auth();
-  const [{ employees }, rawMeetings, rawFollowups, attachmentsOn] = await Promise.all([
+  const [{ employees }, meetings, followups, attachmentsOn] = await Promise.all([
     hrxEmployees(),
     listMeetings(),
     listFollowups(),
     attachmentsEnabled(),
-  ]);
-  const [meetings, followups] = await Promise.all([
-    withAttachments("meeting", rawMeetings),
-    withAttachments("followup", rawFollowups),
   ]);
 
   return (

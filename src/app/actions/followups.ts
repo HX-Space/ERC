@@ -6,7 +6,8 @@ import { getT } from "@/lib/i18n-server";
 import { can } from "@/lib/rbac";
 import { closeFollowup } from "@/repositories/followups";
 import type { PendingAttachment } from "@/lib/attachments";
-import { linkAttachments } from "@/lib/attachments-server";
+import { checkUploads } from "@/lib/attachments-server";
+import { hrxFailure } from "@/lib/hrx-erc";
 
 export async function closeFollowupAction(
   id: string,
@@ -21,8 +22,15 @@ export async function closeFollowupAction(
       error: t("Only ERCs and admins can close follow-ups.", "يقتصر إغلاق المتابعات على ERC والمسؤولين."),
     };
   }
-  await closeFollowup(id, note);
-  await linkAttachments("followup", id, attachments, session.user.id);
+  if (!note.trim()) {
+    return { ok: false, error: t("Write a closing note first.", "اكتب ملاحظة الإغلاق أولاً.") };
+  }
+  try {
+    const { files } = await checkUploads(attachments);
+    await closeFollowup(id, note.trim(), files);
+  } catch (error) {
+    return { ok: false, error: hrxFailure(error, t) };
+  }
   revalidatePath("/follow-ups");
   revalidatePath("/meetings");
   revalidatePath("/employees");

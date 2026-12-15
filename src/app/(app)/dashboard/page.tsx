@@ -5,7 +5,7 @@ import { FEEDBACK_CYCLE } from "@/lib/constants";
 import { buildAnalytics } from "@/lib/analytics";
 import { avgPulse } from "@/lib/pulse";
 import { addDaysIso, todayIso } from "@/lib/format";
-import { listFeedbackForManager } from "@/repositories/feedback";
+import { listFeedbackForCycle } from "@/repositories/feedback";
 import { listFollowups } from "@/repositories/followups";
 import { listMeetings } from "@/repositories/meetings";
 import { DashboardView, type DashboardData } from "./components/DashboardView";
@@ -24,9 +24,12 @@ export default async function DashboardPage() {
     listMeetings(),
     listFollowups(),
   ]);
-  const feedbackByManager = await Promise.all(
-    managers.map((m) => listFeedbackForManager(m.code, FEEDBACK_CYCLE)),
-  );
+  // One HRX call for the cycle; empty when this person has no feedback permission.
+  const cycleFeedback =
+    can(user, "erc.feedback.any_team") || can(user, "erc.feedback.own_team")
+      ? await listFeedbackForCycle(FEEDBACK_CYCLE)
+      : [];
+  const feedbackByManager = managers.map((m) => cycleFeedback.filter((f) => f.managerCode === m.code));
 
   // Names in code order, so the first name shown is the employee a click opens.
   const nameOf = new Map(employees.map((e) => [e.code, e.name]));

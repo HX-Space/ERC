@@ -8,7 +8,8 @@ import { createMeeting } from "@/repositories/meetings";
 import { htmlToText } from "@/lib/rich-text";
 import { cleanRichText } from "@/lib/rich-text-server";
 import type { PendingAttachment } from "@/lib/attachments";
-import { linkAttachments } from "@/lib/attachments-server";
+import { checkUploads } from "@/lib/attachments-server";
+import { hrxFailure } from "@/lib/hrx-erc";
 import type { CreateMeetingInput, MeetingChannel, MeetingType, PulseScores } from "@/types";
 
 export async function createMeetingAction(input: {
@@ -59,8 +60,13 @@ export async function createMeetingAction(input: {
     createdBy: session.user.id,
   };
 
-  const meeting = await createMeeting(payload);
-  await linkAttachments("meeting", meeting.id, attachments, session.user.id);
+  let meeting;
+  try {
+    const { files } = await checkUploads(attachments);
+    meeting = await createMeeting(payload, files);
+  } catch (error) {
+    return { ok: false, error: hrxFailure(error, t) };
+  }
   revalidatePath("/meetings");
   revalidatePath("/follow-ups");
   revalidatePath("/employees");

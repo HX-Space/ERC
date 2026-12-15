@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { listFollowups } from "@/repositories/followups";
-import { attachmentsEnabled, withAttachments } from "@/lib/attachments-server";
+import { attachmentsEnabled } from "@/lib/attachments-server";
 import { FollowupsView } from "./components/FollowupsView";
 
 const FILTERS = ["Open", "Overdue", "Closed", "All"] as const;
@@ -15,7 +15,7 @@ export default async function FollowupsPage({
   const { filter } = await searchParams;
   const initialFilter = FILTERS.find((f) => f.toLowerCase() === filter?.toLowerCase()) ?? "Open";
   const [followups, attachmentsOn] = await Promise.all([
-    listFollowups().then((f) => withAttachments("followup", f)),
+    listFollowups(),
     attachmentsEnabled(),
   ]);
 

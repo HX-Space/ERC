@@ -32,20 +32,21 @@ export function hrxConfig() {
 
 export const hrxEnabled = () => hrxConfig() !== null;
 
-export type HrxErrorKind = "auth" | "forbidden" | "not_found" | "invalid" | "unavailable" | "bad_response";
+export type HrxErrorKind = "auth" | "forbidden" | "not_found" | "conflict" | "invalid" | "unavailable" | "bad_response";
 
 export class HrxError extends Error {
-  constructor(public kind: HrxErrorKind) {
+  /** HRX's own message (e.g. a validation error), safe to show the person. */
+  constructor(public kind: HrxErrorKind, public detail = "") {
     super(kind);
   }
 }
 
-type Json = Record<string, unknown>;
-const obj = (v: unknown): Json | undefined => (v && typeof v === "object" && !Array.isArray(v) ? (v as Json) : undefined);
+export type Json = Record<string, unknown>;
+export const obj = (v: unknown): Json | undefined => (v && typeof v === "object" && !Array.isArray(v) ? (v as Json) : undefined);
 
-async function call(
+export async function call(
   pathOrUrl: string,
-  opts: { method?: "GET" | "POST"; bearer?: string; body?: unknown } = {},
+  opts: { method?: "GET" | "POST" | "PUT"; bearer?: string; body?: unknown } = {},
 ): Promise<Json> {
   const cfg = hrxConfig();
   if (!cfg) throw new HrxError("unavailable");
@@ -72,19 +73,24 @@ async function call(
     console.warn(`[hrx] ${where} -> no response (${error instanceof Error ? error.name : "error"})`);
     throw new HrxError("unavailable");
   }
+  let detail = "";
   if (!res.ok) {
     // HRX's own error text (e.g. "Invalid integration credentials.") tells the causes apart.
-    const detail = await res
+    detail = await res
       .json()
-      .then((b: Json) => str(b.message ?? b.error).slice(0, 200))
+      .then((b: Json) => {
+        const firstError = Object.values(obj(b.errors) ?? {}).flat()[0];
+        return str(firstError ?? b.msg ?? b.message ?? b.error).slice(0, 200);
+      })
       .catch(() => "");
     console.warn(`[hrx] ${where} -> ${res.status}${detail ? ` "${detail}"` : ""}`);
   }
-  if (res.status === 401) throw new HrxError("auth");
-  if (res.status === 403) throw new HrxError("forbidden");
-  if (res.status === 404) throw new HrxError("not_found");
-  if (res.status === 422) throw new HrxError("invalid");
-  if (!res.ok) throw new HrxError("unavailable");
+  if (res.status === 401) throw new HrxError("auth", detail);
+  if (res.status === 403) throw new HrxError("forbidden", detail);
+  if (res.status === 404) throw new HrxError("not_found", detail);
+  if (res.status === 409) throw new HrxError("conflict", detail);
+  if (res.status === 422) throw new HrxError("invalid", detail);
+  if (!res.ok) throw new HrxError("unavailable", detail);
   try {
     return (await res.json()) as Json;
   } catch {
@@ -103,7 +109,7 @@ function logShape(where: string, data: Json) {
 
 /* ---------- Small readers (HRX response bodies are tolerated in a few shapes) ---------- */
 
-function str(v: unknown): string {
+export function str(v: unknown): string {
   if (v == null) return "";
   if (typeof v === "string") return v.trim();
   if (typeof v === "number") return String(v);
@@ -125,14 +131,14 @@ function first(o: Json | undefined, ...keys: string[]): unknown {
 const codeOf = (o: Json | undefined) =>
   str(first(o, "employee_code", "employeeCode", "code", "employee.employee_code")).toUpperCase();
 
-function rowsOf(body: Json): Json[] {
+export function rowsOf(body: Json): Json[] {
   for (const v of [body.data, body.users, body.employees, body.items, obj(body.data)?.data]) {
     if (Array.isArray(v)) return v as Json[];
   }
   return [];
 }
 
-function nextUrlOf(body: Json): string | null {
+export function nextUrlOf(body: Json): string | null {
   const meta = obj(body.meta) ?? {};
   const pag = obj(body.pagination) ?? {};
   const links = obj(body.links) ?? {};
@@ -140,11 +146,12 @@ function nextUrlOf(body: Json): string | null {
   return typeof next === "string" && next ? next : null;
 }
 
-function hasMorePages(body: Json, page: number, got: number): boolean {
+export function hasMorePages(body: Json, page: number, got: number, perPage = PER_PAGE): boolean {
   const meta = obj(body.meta) ?? obj(body.pagination) ?? {};
   const last = Number(meta.last_page ?? meta.total_pages ?? NaN);
   if (Number.isFinite(last)) return page < last;
-  return got >= PER_PAGE;
+  if (typeof meta.has_more_pages === "boolean") return meta.has_more_pages;
+  return got >= perPage;
 }
 
 /* ---------- Authorization block → ERC role + permissions ---------- */

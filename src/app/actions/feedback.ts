@@ -5,11 +5,12 @@ import { auth } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { FEEDBACK_CYCLE } from "@/lib/constants";
 import { getT } from "@/lib/i18n-server";
-import { getEmployee } from "@/repositories/employees";
-import { getLatestFeedback, upsertFeedback } from "@/repositories/feedback";
+import { saveFeedback } from "@/repositories/feedback";
+import { HrxError } from "@/lib/hrx-server";
+import { hrxFailure } from "@/lib/hrx-erc";
 import type { FeedbackAiSummary, FeedbackMode, FeedbackStatus } from "@/types";
 import type { PendingAttachment } from "@/lib/attachments";
-import { linkAttachments } from "@/lib/attachments-server";
+import { checkUploads } from "@/lib/attachments-server";
 
 export async function saveFeedbackAction(input: {
   employeeCode: string;
@@ -46,35 +47,42 @@ export async function saveFeedbackAction(input: {
       error: t("You can only submit feedback for your own team.", "يمكنك إرسال الملاحظات لفريقك فقط."),
     };
   }
-  const employee = await getEmployee(input.employeeCode);
-  if (!employee || employee.managerCode !== managerCode) {
-    return { ok: false, error: t("This employee is not in that manager's team.", "هذا الموظف ليس ضمن فريق هذا المدير.") };
-  }
-  const latest = await getLatestFeedback(input.employeeCode, managerCode, FEEDBACK_CYCLE);
-  if (latest?.status === "Submitted") {
-    return {
-      ok: false,
-      error: t(
-        "Feedback for this employee was already submitted this cycle.",
-        "تم إرسال ملاحظات هذا الموظف في هذه الدورة بالفعل.",
-      ),
-    };
-  }
   if (input.status !== "Draft" && input.status !== "Submitted") {
     return { ok: false, error: t("Unknown feedback status.", "حالة الملاحظات غير معروفة.") };
   }
-  input = { ...input, existingId: latest?.status === "Draft" ? latest.id : undefined };
   if (!input.body.trim()) {
     return { ok: false, error: t("Add feedback text before saving.", "أضف نص الملاحظات قبل الحفظ.") };
   }
 
-  const { attachments, ...fields } = input;
-  const saved = await upsertFeedback({
-    ...fields,
-    managerCode,
-    cycle: FEEDBACK_CYCLE,
-  });
-  await linkAttachments("feedback", saved.id, attachments, session.user.id);
+  // HRX checks the employee is in this manager's team (403) and that the entry is not submitted yet (409).
+  try {
+    const { files } = await checkUploads(input.attachments);
+    await saveFeedback(
+      {
+        employeeCode: input.employeeCode,
+        managerCode: anyTeam ? managerCode : undefined,
+        cycle: FEEDBACK_CYCLE,
+        mode: input.mode,
+        body: input.body,
+        language: input.language,
+        hasAudio: input.hasAudio,
+        status: input.status,
+        aiSummary: input.aiSummary,
+      },
+      files,
+    );
+  } catch (error) {
+    if (error instanceof HrxError && error.kind === "conflict") {
+      return {
+        ok: false,
+        error: t(
+          "Feedback for this employee was already submitted this cycle.",
+          "تم إرسال ملاحظات هذا الموظف في هذه الدورة بالفعل.",
+        ),
+      };
+    }
+    return { ok: false, error: hrxFailure(error, t) };
+  }
 
   revalidatePath("/feedback");
   revalidatePath("/employees");
