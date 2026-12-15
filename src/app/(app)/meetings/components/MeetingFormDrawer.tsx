@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Monitor, Phone } from "lucide-react";
+import { useId, useMemo, useState } from "react";
+import { Monitor, Phone, Search, X } from "lucide-react";
 import { assistMeetingAction } from "@/app/actions/ai";
 import { createMeetingAction } from "@/app/actions/meetings";
 import { Button } from "@/components/ui/button";
@@ -28,9 +28,6 @@ import type {
 const CHANNEL_OPTIONS: MeetingChannel[] = ["Face-to-Face", "Online", "Phone"];
 
 type FormState = {
-  department: string;
-  unit: string;
-  team: string;
   meetingType: MeetingType;
   channel: MeetingChannel;
   meetingDate: string;
@@ -50,9 +47,6 @@ type FormState = {
 
 function blank(): FormState {
   return {
-    department: "",
-    unit: "",
-    team: "",
     meetingType: "Individual",
     channel: "Face-to-Face",
     meetingDate: todayIso(),
@@ -91,39 +85,24 @@ export function MeetingFormDrawer({
   const [analysing, setAnalysing] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const depts = useMemo(
-    () => [...new Set(employees.map((e) => e.department))].sort(),
-    [employees],
-  );
-  const units = useMemo(
+  // Department, unit and team come from the chosen employee(s); they are not picked by hand.
+  const chosen = useMemo(
     () =>
-      [...new Set(employees.filter((e) => !form.department || e.department === form.department).map((e) => e.unit))].sort(),
-    [employees, form.department],
+      form.employeeCodes
+        .map((code) => employees.find((e) => e.code === code))
+        .filter((e): e is EmployeeRecord => !!e),
+    [employees, form.employeeCodes],
   );
-  const teams = useMemo(
-    () =>
-      [
-        ...new Set(
-          employees
-            .filter(
-              (e) =>
-                (!form.department || e.department === form.department) &&
-                (!form.unit || e.unit === form.unit),
-            )
-            .map((e) => e.team),
-        ),
-      ].sort(),
-    [employees, form.department, form.unit],
-  );
+  const org = useMemo(() => {
+    const join = (values: string[]) => [...new Set(values.filter((v) => v && v !== "—"))].join(", ");
+    return {
+      department: join(chosen.map((e) => e.department)),
+      unit: join(chosen.map((e) => e.unit)),
+      team: join(chosen.map((e) => e.team)),
+    };
+  }, [chosen]);
 
-  const pool = employees.filter(
-    (e) =>
-      e.status === "Active" &&
-      (!form.department || e.department === form.department) &&
-      (!form.unit || e.unit === form.unit) &&
-      (!form.team || e.team === form.team) &&
-      !form.employeeCodes.includes(e.code),
-  );
+  const pool = employees.filter((e) => e.status === "Active" && !form.employeeCodes.includes(e.code));
 
   const canAdd = form.meetingType === "Group" || form.employeeCodes.length === 0;
 
@@ -147,9 +126,9 @@ export function MeetingFormDrawer({
       meetingDate: form.meetingDate,
       meetingType: form.meetingType,
       channel: form.channel,
-      department: form.department,
-      unit: form.unit,
-      team: form.team,
+      department: org.department,
+      unit: org.unit,
+      team: org.team,
       employeeCodes: form.employeeCodes,
       positive: form.positive,
       risk: form.risk,
@@ -169,7 +148,6 @@ export function MeetingFormDrawer({
       return;
     }
 
-    // Fill dept/unit/team from first employee if blank
     toast(t(`${result.id} saved to meeting history.`, `تم حفظ ${result.id} في سجل الاجتماعات.`));
     close(true);
   }
@@ -198,52 +176,42 @@ export function MeetingFormDrawer({
     >
       <section className="space-y-3 rounded-[var(--radius)] border border-line bg-surface p-4">
         <h3 className="text-sm">{t("Meeting information", "معلومات الاجتماع")}</h3>
+        <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="text-xs font-semibold text-muted">
+              {form.meetingType === "Group" ? t("Employees", "الموظفون") : t("Employee", "الموظف")}
+            </span>
+            <EmployeePicker
+              chosen={chosen}
+              pool={pool}
+              canAdd={canAdd}
+              onAdd={(code) => setForm((f) => ({ ...f, employeeCodes: [...f.employeeCodes, code] }))}
+              onRemove={(code) =>
+                setForm((f) => ({ ...f, employeeCodes: f.employeeCodes.filter((c) => c !== code) }))
+              }
+            />
+            {!canAdd ? (
+              <p className="text-xs text-faint">
+                {t("Switch to Group to add more participants.", "انتقل إلى «جماعي» لإضافة مشاركين آخرين.")}
+              </p>
+            ) : null}
+          </div>
+          <Field label={t("Meeting date", "تاريخ الاجتماع")}>
+            <input
+              type="date"
+              max={todayIso()}
+              value={form.meetingDate}
+              onChange={(e) => setForm((f) => ({ ...f, meetingDate: e.target.value }))}
+              className="w-full rounded-lg border border-line-2 bg-surface px-3 py-2 outline-none"
+            />
+          </Field>
+        </div>
         <div className="grid gap-3 md:grid-cols-3">
-          <Field label={t("Department", "القسم")}>
-            <select
-              className="w-full rounded-lg border border-line-2 bg-surface px-3 py-2 outline-none"
-              value={form.department}
-              onChange={(e) =>
-                setForm((f) => ({
-                  ...f,
-                  department: e.target.value,
-                  unit: "",
-                  team: "",
-                }))
-              }
-            >
-              <option value="">{t("All departments", "كل الأقسام")}</option>
-              {depts.map((d) => (
-                <option key={d}>{d}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label={t("Unit", "الوحدة")}>
-            <select
-              className="w-full rounded-lg border border-line-2 bg-surface px-3 py-2 outline-none"
-              value={form.unit}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, unit: e.target.value, team: "" }))
-              }
-            >
-              <option value="">{t("All units", "كل الوحدات")}</option>
-              {units.map((u) => (
-                <option key={u}>{u}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label={t("Team", "الفريق")}>
-            <select
-              className="w-full rounded-lg border border-line-2 bg-surface px-3 py-2 outline-none"
-              value={form.team}
-              onChange={(e) => setForm((f) => ({ ...f, team: e.target.value }))}
-            >
-              <option value="">{t("All teams", "كل الفرق")}</option>
-              {teams.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </Field>
+          <ReadOnlyField label={t("Department", "القسم")} value={org.department} />
+          <ReadOnlyField label={t("Unit", "الوحدة")} value={org.unit} />
+          <ReadOnlyField label={t("Team", "الفريق")} value={org.team} />
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">
           <Field label={t("Meeting type", "نوع الاجتماع")}>
             <Seg
               options={["Individual", "Group"]}
@@ -253,86 +221,15 @@ export function MeetingFormDrawer({
                 setForm((f) => ({
                   ...f,
                   meetingType: v as MeetingType,
-                  employeeCodes:
-                    v === "Individual" ? f.employeeCodes.slice(0, 1) : f.employeeCodes,
+                  employeeCodes: v === "Individual" ? f.employeeCodes.slice(0, 1) : f.employeeCodes,
                 }))
               }
             />
           </Field>
           <Field label={t("Channel", "القناة")}>
-            <ChannelSeg
-              value={form.channel}
-              onChange={(v) => setForm((f) => ({ ...f, channel: v }))}
-            />
-          </Field>
-          <Field label={t("Meeting date", "تاريخ الاجتماع")}>
-            <input
-              type="date"
-              max={todayIso()}
-              value={form.meetingDate}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, meetingDate: e.target.value }))
-              }
-              className="w-full rounded-lg border border-line-2 bg-surface px-3 py-2 outline-none"
-            />
+            <ChannelSeg value={form.channel} onChange={(v) => setForm((f) => ({ ...f, channel: v }))} />
           </Field>
         </div>
-        <Field label={form.meetingType === "Group" ? t("Employees", "الموظفون") : t("Employee", "الموظف")}>
-          <div className="mb-2 flex flex-wrap gap-2">
-            {form.employeeCodes.map((code) => {
-              const emp = employees.find((e) => e.code === code);
-              return (
-                <span
-                  key={code}
-                  className="inline-flex items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-sm text-accent"
-                >
-                  {emp?.name ?? code}
-                  <button
-                    type="button"
-                    aria-label={t(`Remove ${emp?.name ?? code}`, `إزالة ${emp?.name ?? code}`)}
-                    className="grid size-5 cursor-pointer place-items-center rounded-full outline-none hover:bg-accent hover:text-accent-ink"
-                    onClick={() =>
-                      setForm((f) => ({
-                        ...f,
-                        employeeCodes: f.employeeCodes.filter((c) => c !== code),
-                      }))
-                    }
-                  >
-                    ×
-                  </button>
-                </span>
-              );
-            })}
-          </div>
-          {canAdd ? (
-            <select
-              aria-label={t("Add employee", "إضافة موظف")}
-              className="w-full rounded-lg border border-line-2 bg-surface px-3 py-2 outline-none"
-              value=""
-              onChange={(e) => {
-                const code = e.target.value;
-                if (!code) return;
-                const emp = employees.find((x) => x.code === code);
-                setForm((f) => ({
-                  ...f,
-                  employeeCodes: [...f.employeeCodes, code],
-                  department: f.department || emp?.department || "",
-                  unit: f.unit || emp?.unit || "",
-                  team: f.team || emp?.team || "",
-                }));
-              }}
-            >
-              <option value="">{t(`+ Add employee (${pool.length} available)`, `+ إضافة موظف (${pool.length} متاح)`)}</option>
-              {pool.map((e) => (
-                <option key={e.code} value={e.code}>
-                  {e.name} · {e.code} · {e.team}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <p className="text-xs text-faint">{t("Switch to Group to add more participants.", "انتقل إلى «جماعي» لإضافة مشاركين آخرين.")}</p>
-          )}
-        </Field>
       </section>
 
       <section className="space-y-3 rounded-[var(--radius)] border border-line bg-surface p-4">
@@ -699,6 +596,161 @@ function ChannelSeg({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/** Filled from the chosen employee(s) in HRX; shown, not edited. */
+function ReadOnlyField({ label, value }: { label: string; value: string }) {
+  const t = useT();
+  return (
+    <Field label={label}>
+      <input
+        readOnly
+        tabIndex={-1}
+        value={value}
+        placeholder={t("Filled from the employee", "يُملأ من بيانات الموظف")}
+        className="w-full cursor-default rounded-lg border border-line bg-surface-2 px-3 py-2 text-ink outline-none placeholder:text-faint"
+      />
+    </Field>
+  );
+}
+
+/** Search by name, code, department, unit or team, and pick from the person's HRX employees. */
+function EmployeePicker({
+  chosen,
+  pool,
+  canAdd,
+  onAdd,
+  onRemove,
+}: {
+  chosen: EmployeeRecord[];
+  pool: EmployeeRecord[];
+  canAdd: boolean;
+  onAdd: (code: string) => void;
+  onRemove: (code: string) => void;
+}) {
+  const t = useT();
+  const listId = useId();
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+
+  const q = query.trim().toLowerCase();
+  const matches = (q
+    ? pool.filter((e) =>
+        [e.name, e.code, e.department, e.unit, e.team].some((v) => v?.toLowerCase().includes(q)),
+      )
+    : pool
+  ).slice(0, 50);
+
+  function pick(e: EmployeeRecord) {
+    onAdd(e.code);
+    setQuery("");
+    setActive(0);
+    setOpen(false);
+  }
+
+  return (
+    <div className="space-y-2">
+      {chosen.length ? (
+        <div className="flex flex-wrap gap-2">
+          {chosen.map((e) => (
+            <span
+              key={e.code}
+              className="inline-flex items-center gap-2 rounded-full bg-accent-soft py-1 ps-3 pe-1 text-sm text-accent"
+            >
+              <span>
+                {e.name} <span className="num text-xs opacity-70">· {e.code}</span>
+              </span>
+              <button
+                type="button"
+                aria-label={t(`Remove ${e.name}`, `إزالة ${e.name}`)}
+                className="grid size-5 cursor-pointer place-items-center rounded-full outline-none hover:bg-accent hover:text-accent-ink"
+                onClick={() => onRemove(e.code)}
+              >
+                <X className="size-3" aria-hidden />
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {canAdd ? (
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-faint"
+            aria-hidden
+          />
+          <input
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-label={t("Search employees", "البحث عن موظف")}
+            placeholder={t(
+              `Search by name or code (${pool.length} available)`,
+              `ابحث بالاسم أو الرمز (${pool.length} متاح)`,
+            )}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActive(0);
+              setOpen(true);
+            }}
+            onFocus={() => setOpen(true)}
+            onBlur={() => setOpen(false)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setOpen(true);
+                setActive((i) => Math.min(i + 1, matches.length - 1));
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setActive((i) => Math.max(i - 1, 0));
+              } else if (e.key === "Enter") {
+                e.preventDefault();
+                if (open && matches[active]) pick(matches[active]);
+              } else if (e.key === "Escape") {
+                setOpen(false);
+              }
+            }}
+            className="w-full rounded-lg border border-line-2 bg-surface py-2 ps-9 pe-3 outline-none focus:border-accent"
+          />
+          {open ? (
+            <ul
+              id={listId}
+              role="listbox"
+              className="absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-lg border border-line-2 bg-surface py-1 shadow-lg"
+            >
+              {matches.length ? (
+                matches.map((e, i) => (
+                  <li
+                    key={e.code}
+                    role="option"
+                    aria-selected={i === active}
+                    className={`cursor-pointer px-3 py-2 ${i === active ? "bg-surface-2" : ""}`}
+                    onMouseEnter={() => setActive(i)}
+                    // Pick before the input loses focus and closes the list.
+                    onMouseDown={(ev) => {
+                      ev.preventDefault();
+                      pick(e);
+                    }}
+                  >
+                    <p className="text-sm text-ink">
+                      {e.name} <span className="num text-xs text-muted">· {e.code}</span>
+                    </p>
+                    <p className="text-xs text-muted">
+                      {[e.department, e.unit, e.team].filter((v) => v && v !== "—").join(" · ")}
+                    </p>
+                  </li>
+                ))
+              ) : (
+                <li className="px-3 py-2 text-sm text-muted">{t("No employee matches.", "لا يوجد موظف مطابق.")}</li>
+              )}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
