@@ -154,7 +154,7 @@ export function CloseFollowupDialog({
                   `تأكيد إغلاق ${followup.id}`,
                 )}
                 onClick={() => onConfirm(note, files)}
-                disabled={pending}
+                loading={pending}
               >
                 {pending ? t("Closing…", "جارٍ الإغلاق…") : t("Mark closed", "تحديد كمغلقة")}
               </Button>

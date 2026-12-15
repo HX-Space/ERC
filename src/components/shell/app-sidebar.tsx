@@ -23,6 +23,7 @@ import {
 import { LangToggle, useT } from "@/components/i18n/lang";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { cn } from "@/lib/format";
+import { SKELETON_FOR } from "@/components/ui/skeleton";
 import type { AppView } from "@/types";
 
 type Icon = React.ComponentType<{ className?: string; strokeWidth?: number }>;
@@ -73,14 +74,20 @@ function NavList({
   items,
   overdueCount,
   collapsed,
+  pendingHref,
+  onStart,
   onNavigate,
 }: {
   items: NavItem[];
   overdueCount: number;
   collapsed: boolean;
+  pendingHref: string | null;
+  onStart: (href: string, e: React.MouseEvent) => void;
   onNavigate?: () => void;
 }) {
-  const pathname = usePathname();
+  const routePath = usePathname();
+  // While a page is loading, the item clicked is already shown as current.
+  const pathname = pendingHref ?? routePath;
   const t = useT();
   const byView = new Map(items.map((i) => [i.view, i]));
 
@@ -115,7 +122,10 @@ function NavList({
                           : t(item.label, item.labelAr)
                       }
                       aria-current={active ? "page" : undefined}
-                      onClick={onNavigate}
+                      onClick={(e) => {
+                        onStart(item.href, e);
+                        onNavigate?.();
+                      }}
                       className={cn(
                         "relative flex items-center rounded-[6px] outline-none transition-colors duration-150",
                         collapsed ? "size-9 justify-center" : "h-8 gap-2.5 px-2.5 text-[14px]",
@@ -220,6 +230,22 @@ export function AppShell({
   const t = useT();
   const [collapsed, setCollapsed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // The page a sidebar click is opening: its skeleton shows at once, until the page arrives.
+  const [pending, setPending] = useState<{ href: string; from: string } | null>(null);
+  const pendingHref = pending && pending.from === pathname ? pending.href : null;
+
+  // Safety net: if a page never arrives (network error), stop showing its skeleton.
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(() => setPending(null), 20_000);
+    return () => clearTimeout(timer);
+  }, [pending]);
+
+  function startNavigation(href: string, e: React.MouseEvent) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; // new tab or window
+    if (pathname === href) return;
+    setPending({ href, from: pathname });
+  }
 
   useEffect(() => {
     try {
@@ -241,9 +267,11 @@ export function AppShell({
     });
   }
 
+  const shownPath = pendingHref ?? pathname;
   const current = items.find(
-    (i) => pathname === i.href || pathname.startsWith(`${i.href}/`),
+    (i) => shownPath === i.href || shownPath.startsWith(`${i.href}/`),
   );
+  const PendingSkeleton = pendingHref ? SKELETON_FOR[pendingHref] : null;
 
   return (
     <div className="flex min-h-dvh bg-bg">
@@ -265,7 +293,13 @@ export function AppShell({
         </div>
 
         <div className={cn("mt-6 flex-1 overflow-y-auto", collapsed && "w-full")}>
-          <NavList items={items} overdueCount={overdueCount} collapsed={collapsed} />
+          <NavList
+            items={items}
+            overdueCount={overdueCount}
+            collapsed={collapsed}
+            pendingHref={pendingHref}
+            onStart={startNavigation}
+          />
         </div>
 
         <div className={cn("pt-3", collapsed && "w-full")}>
@@ -318,7 +352,9 @@ export function AppShell({
 
         {/* The sheet */}
         <main className="min-w-0 flex-1 bg-surface px-4 py-6 md:me-2 md:mb-2 md:rounded-[var(--radius-sheet)] md:border md:border-line md:px-8 md:py-7">
-          <div className="page-stack w-full">{children}</div>
+          <div className="page-stack w-full" aria-busy={PendingSkeleton ? true : undefined}>
+            {PendingSkeleton ? <PendingSkeleton /> : children}
+          </div>
         </main>
       </div>
 
@@ -349,6 +385,8 @@ export function AppShell({
             </div>
             <div className="mt-6 flex-1 overflow-y-auto [&_a]:h-11 [&_a]:text-[15px]">
               <NavList
+                pendingHref={pendingHref}
+                onStart={startNavigation}
                 items={items}
                 overdueCount={overdueCount}
                 collapsed={false}

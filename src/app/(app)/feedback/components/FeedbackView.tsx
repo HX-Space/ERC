@@ -489,7 +489,8 @@ export function FeedbackView({
                       <Button
                         variant="ai"
                         aria-label={t("Transcribe voice note", "تفريغ المقطع الصوتي")}
-                        disabled={transcribing || recording || !hasAudio}
+                        disabled={recording || !hasAudio}
+                        loading={transcribing}
                         onClick={transcribeAudio}
                       >
                         {transcribing ? t("Transcribing…", "جارٍ التفريغ…") : t("Transcribe", "تفريغ")}
@@ -526,7 +527,7 @@ export function FeedbackView({
                 <Button
                   variant="ai"
                   aria-label={t("Organise feedback with AI", "تنظيم الملاحظات بالذكاء الاصطناعي")}
-                  disabled={organising}
+                  loading={organising}
                   onClick={() => {
                     const body = mode === "voice" ? transcript : text;
                     if (!body.trim()) {

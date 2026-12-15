@@ -52,7 +52,7 @@ export function LoginForm({ initialError = null }: { initialError?: string | nul
         type="submit"
         variant="primary"
         aria-label={t("Sign in to Relations Hub", "تسجيل الدخول إلى Relations Hub")}
-        disabled={pending}
+        loading={pending}
         className="mt-2 h-10 w-full"
       >
         {pending ? t("Signing in…", "جارٍ تسجيل الدخول…") : t("Sign in", "تسجيل الدخول")}
