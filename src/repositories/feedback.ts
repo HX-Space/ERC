@@ -1,6 +1,13 @@
 import { cache } from "react";
 import { ercCall, ercList, readOrEmpty, toFeedback, type HrxFile } from "@/lib/hrx-erc";
+import { visibleEmployeeCodes } from "@/lib/hrx-live";
 import type { FeedbackAiSummary, FeedbackMode, FeedbackStatus, ManagerFeedbackRecord } from "@/types";
+
+/** Keeps feedback about the person's own employees only. */
+async function mine(rows: ManagerFeedbackRecord[]): Promise<ManagerFeedbackRecord[]> {
+  const codes = await visibleEmployeeCodes();
+  return rows.filter((f) => codes.has(f.employeeCode));
+}
 
 const byName = (a: ManagerFeedbackRecord, b: ManagerFeedbackRecord) =>
   (a.employeeName ?? "").localeCompare(b.employeeName ?? "");
@@ -16,7 +23,7 @@ export const listFeedbackForCycle = cache(
         toFeedback,
       ),
     );
-    return rows.sort(byName);
+    return (await mine(rows)).sort(byName);
   },
 );
 
@@ -25,7 +32,7 @@ export async function listFeedbackForEmployee(code: string): Promise<ManagerFeed
   const rows = await readOrEmpty("employee feedback", async () =>
     (await ercList("/api/v1/erc/feedback", { employee_code: code, status: "Submitted" })).map(toFeedback),
   );
-  return rows.sort((a, b) => b.feedbackDate.localeCompare(a.feedbackDate));
+  return (await mine(rows)).sort((a, b) => b.feedbackDate.localeCompare(a.feedbackDate));
 }
 
 /**

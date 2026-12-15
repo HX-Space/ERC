@@ -1,11 +1,14 @@
 import { cache } from "react";
 import { ercCall, ercList, readOrEmpty, toMeeting, type HrxFile } from "@/lib/hrx-erc";
+import { onlyMyEmployees } from "@/lib/hrx-live";
 import type { CreateMeetingInput, MeetingRecord } from "@/types";
 
 /** GET /api/v1/erc/meetings: every meeting the signed-in person may see, newest first. */
 export const listMeetings = cache(async (search?: string): Promise<MeetingRecord[]> =>
-  readOrEmpty("meetings", async () =>
-    (await ercList("/api/v1/erc/meetings", search?.trim() ? { search: search.trim() } : {})).map(toMeeting),
+  onlyMyEmployees(
+    await readOrEmpty("meetings", async () =>
+      (await ercList("/api/v1/erc/meetings", search?.trim() ? { search: search.trim() } : {})).map(toMeeting),
+    ),
   ),
 );
 
@@ -14,7 +17,7 @@ export async function listMeetingsForEmployee(code: string): Promise<MeetingReco
   const rows = await readOrEmpty("employee meetings", async () =>
     (await ercList("/api/v1/erc/meetings", { employee_code: code })).map(toMeeting),
   );
-  return rows.sort((a, b) => a.meetingDate.localeCompare(b.meetingDate));
+  return (await onlyMyEmployees(rows)).sort((a, b) => a.meetingDate.localeCompare(b.meetingDate));
 }
 
 const blank = (v: string) => (v.trim() === "—" ? "" : v.trim());

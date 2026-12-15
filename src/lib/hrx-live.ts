@@ -61,6 +61,17 @@ export const hrxEmployees = cache(async (): Promise<HrxEmployees> => {
   }
 });
 
+/** Codes of the employees HRX returned for the signed-in person (empty if HRX could not be read). */
+export async function visibleEmployeeCodes(): Promise<Set<string>> {
+  return new Set((await hrxEmployees()).employees.map((e) => e.code));
+}
+
+/** Keeps records that involve at least one of the person's employees. */
+export async function onlyMyEmployees<R extends { employeeCodes: string[] }>(records: R[]): Promise<R[]> {
+  const mine = await visibleEmployeeCodes();
+  return records.filter((r) => r.employeeCodes.some((c) => mine.has(c)));
+}
+
 const USERS_CURSOR = "hrx_users_cursor";
 
 /** Applies HRX's ERC user changes (role, permissions, revocations) on every Admin page load. */

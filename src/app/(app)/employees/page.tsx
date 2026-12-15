@@ -14,7 +14,8 @@ export default async function EmployeesPage({
   const session = await auth();
   const params = await searchParams;
   const { employees, departments, titles } = await hrxEmployees();
-  const code = params.code || employees[0]?.code || "";
+  // Only an employee HRX returned for this person; any other code in the link is ignored.
+  const code = employees.some((e) => e.code === params.code) ? params.code! : employees[0]?.code || "";
   const [meetings, feedback, followups] = await Promise.all([
     code ? listMeetingsForEmployee(code) : Promise.resolve([]),
     code ? listFeedbackForEmployee(code) : Promise.resolve([]),

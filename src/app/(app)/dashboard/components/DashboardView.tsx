@@ -56,11 +56,28 @@ export interface DashboardData {
   canAnalytics: boolean;
   canFeedback: boolean;
   canMeetings: boolean;
+  canFollowups: boolean;
+  canHistory: boolean;
 }
 
-/** History for the first employee on a record. */
-function historyHref(codes: string[]) {
+/** History for the first employee on a record, or null when this person cannot open History. */
+function historyHref(codes: string[], canHistory: boolean) {
+  if (!canHistory) return null;
   return codes[0] ? `/employees?code=${encodeURIComponent(codes[0])}` : "/employees";
+}
+
+/** A link only when this person may open the page; otherwise the same content as plain text. */
+function Go({
+  href,
+  children,
+  ...rest
+}: { href: string | null; children: React.ReactNode } & Omit<React.ComponentProps<typeof Link>, "href" | "children">) {
+  if (!href) return <span className={rest.className}>{children}</span>;
+  return (
+    <Link prefetch={false} href={href} {...rest}>
+      {children}
+    </Link>
+  );
 }
 
 /** Makes the whole positioned parent clickable while keeping one real link. */
@@ -96,7 +113,21 @@ function shortDate(iso: string, lang: Lang) {
 
 const DUE_ROWS = 8;
 
-function DueLine({ items: all, today, t, lang }: { items: DueItem[]; today: string; t: T; lang: Lang }) {
+function DueLine({
+  items: all,
+  today,
+  t,
+  lang,
+  canHistory,
+  canFollowups,
+}: {
+  items: DueItem[];
+  today: string;
+  t: T;
+  lang: Lang;
+  canHistory: boolean;
+  canFollowups: boolean;
+}) {
   // The most urgent first (already sorted), capped so the card stays one screen tall.
   const items = all.slice(0, DUE_ROWS);
   const hidden = all.length - items.length;
@@ -171,9 +202,9 @@ function DueLine({ items: all, today, t, lang }: { items: DueItem[]; today: stri
             className="relative grid min-h-[48px] grid-cols-[minmax(0,1fr)_96px] items-center gap-x-4 border-t border-rule transition-colors hover:bg-surface-2 sm:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_96px]"
           >
             <div role="cell" className="min-w-0 py-1.5">
-              <Link prefetch={false} href={historyHref(f.codes)} className={cn("block truncate text-[14px] text-ink", STRETCH)} title={f.item}>
+              <Go href={historyHref(f.codes, canHistory)} className={cn("block truncate text-[14px] text-ink", STRETCH)} title={f.item}>
                 {f.item}
-              </Link>
+              </Go>
               <p className="truncate text-[12px] text-muted">
                 <span className="mono">{f.meetingId}</span> · {peopleLabel(f.people)}
               </p>
@@ -226,9 +257,9 @@ function DueLine({ items: all, today, t, lang }: { items: DueItem[]; today: stri
             `${plural(lang, hidden, FOLLOW_UP)} مفتوحة أخرى ذات مواعيد لاحقة`,
           )}{" "}
           ·{" "}
-          <Link prefetch={false} href="/follow-ups" className="font-medium text-ink hover:text-accent">
+          <Go href={canFollowups ? "/follow-ups" : null} className="font-medium text-ink hover:text-accent">
             {t(`Review all ${all.length}`, `مراجعة الكل ${all.length}`)}
-          </Link>
+          </Go>
         </p>
       ) : null}
     </div>
@@ -239,7 +270,9 @@ function DueLine({ items: all, today, t, lang }: { items: DueItem[]; today: stri
 
 export async function DashboardView({ data }: { data: DashboardData }) {
   // HR can't open Meetings; send it to Analytics, which counts the same meetings.
-  const meetingsHref = data.canMeetings ? "/meetings" : "/analytics";
+  const meetingsHref = data.canMeetings ? "/meetings" : data.canAnalytics ? "/analytics" : null;
+  const followupsHref = (filter?: string) =>
+    data.canFollowups ? (filter ? `/follow-ups?filter=${filter}` : "/follow-ups") : null;
   const t = await getT();
   const lang = await getLang();
 
@@ -269,21 +302,23 @@ export async function DashboardView({ data }: { data: DashboardData }) {
         </div>
         <div className="flex items-center gap-2">
           {data.canCreate ? (
-            <Link prefetch={false}
+            <Go
               href="/meetings"
               className="inline-flex h-9 items-center gap-2 rounded-[6px] border border-line-2 bg-surface px-3.5 text-[13px] font-medium text-ink transition-colors hover:bg-surface-2"
             >
               <Plus className="size-4" strokeWidth={1.75} />
               {t("New meeting", "اجتماع جديد")}
-            </Link>
+            </Go>
           ) : null}
-          <Link prefetch={false}
+          {data.canFollowups ? (
+          <Go
             href="/follow-ups"
             className="inline-flex h-9 items-center gap-2 rounded-[6px] bg-primary px-3.5 text-[13px] font-medium text-primary-ink transition-opacity hover:opacity-90"
           >
             {t("Review follow-ups", "مراجعة المتابعات")}
             <ArrowRight className="size-4 rtl:-scale-x-100" strokeWidth={1.75} />
-          </Link>
+          </Go>
+          ) : null}
         </div>
       </header>
 
@@ -292,14 +327,14 @@ export async function DashboardView({ data }: { data: DashboardData }) {
         aria-label={t("Key figures", "المؤشرات الرئيسية")}
         className="grid grid-cols-2 overflow-hidden rounded-[var(--radius)] border border-line lg:grid-cols-4 [&>*]:border-line [&>*]:px-5 [&>*]:py-4"
       >
-        <Link prefetch={false} href="/follow-ups?filter=Open" className="block border-e border-b transition-colors hover:bg-surface-2 lg:border-b-0">
+        <Go href={followupsHref("Open")} className="block border-e border-b transition-colors hover:bg-surface-2 lg:border-b-0">
           <KpiBody
             label={t("Open follow-ups", "المتابعات المفتوحة")}
             value={data.open.length}
             note={t(`${data.dueThisWeek} due in the next 7 days`, `${data.dueThisWeek} مستحقة خلال 7 أيام`)}
           />
-        </Link>
-        <Link prefetch={false} href="/follow-ups?filter=Overdue" className="block border-b transition-colors hover:bg-surface-2 lg:border-e lg:border-b-0">
+        </Go>
+        <Go href={followupsHref("Overdue")} className="block border-b transition-colors hover:bg-surface-2 lg:border-e lg:border-b-0">
           <KpiBody
             label={t("Past target", "تجاوزت الموعد المستهدف")}
             value={data.overdueCount}
@@ -313,8 +348,8 @@ export async function DashboardView({ data }: { data: DashboardData }) {
                 : t("none late", "لا يوجد تأخير")
             }
           />
-        </Link>
-        <Link prefetch={false} href={meetingsHref} className="block border-e transition-colors hover:bg-surface-2">
+        </Go>
+        <Go href={meetingsHref} className="block border-e transition-colors hover:bg-surface-2">
           <KpiBody
             label={t("Meetings, last 30 days", "الاجتماعات خلال آخر 30 يوماً")}
             value={data.meetingsLast30}
@@ -330,8 +365,8 @@ export async function DashboardView({ data }: { data: DashboardData }) {
                   )
             }
           />
-        </Link>
-        <Link prefetch={false} href={data.canAnalytics ? "/analytics" : "/employees"} className="block transition-colors hover:bg-surface-2">
+        </Go>
+        <Go href={data.canAnalytics ? "/analytics" : data.canHistory ? "/employees" : null} className="block transition-colors hover:bg-surface-2">
           <KpiBody
             label={t("Average pulse, 90 days", "متوسط النبض خلال 90 يوماً")}
             value={
@@ -346,7 +381,7 @@ export async function DashboardView({ data }: { data: DashboardData }) {
             }
             note={t(`from ${plural(lang, data.pulseCount, REVIEW)}`, `من ${plural(lang, data.pulseCount, REVIEW)}`)}
           />
-        </Link>
+        </Go>
       </section>
 
       {/* Row 1: the due line and where concerns come from */}
@@ -365,7 +400,14 @@ export async function DashboardView({ data }: { data: DashboardData }) {
             </div>
           </PanelHeader>
           <PanelBody>
-            <DueLine items={data.open} today={data.today} t={t} lang={lang} />
+            <DueLine
+              items={data.open}
+              today={data.today}
+              t={t}
+              lang={lang}
+              canHistory={data.canHistory}
+              canFollowups={data.canFollowups}
+            />
           </PanelBody>
         </Panel>
 
@@ -379,12 +421,12 @@ export async function DashboardView({ data }: { data: DashboardData }) {
                 {data.departments.map((d) => (
                   <li key={d.department} className="relative border-t border-rule py-2.5 first:border-t-0 first:pt-0">
                     <div className="flex items-baseline justify-between gap-3">
-                      <Link prefetch={false}
-                        href={data.canAnalytics ? `/analytics?department=${encodeURIComponent(d.department)}` : "/meetings"}
+                      <Go
+                        href={data.canAnalytics ? `/analytics?department=${encodeURIComponent(d.department)}` : meetingsHref}
                         className={cn("truncate text-[14px] text-ink hover:text-accent", STRETCH)}
                       >
                         {d.department}
-                      </Link>
+                      </Go>
                       <span className="num text-[13px] whitespace-nowrap text-muted">
                         <b className={cn("font-medium", d.riskSignals > 0 ? "text-ink" : "text-muted")}>
                           {d.riskSignals}
@@ -416,9 +458,9 @@ export async function DashboardView({ data }: { data: DashboardData }) {
                   {data.canAnalytics ? (
                     <>
                       {" · "}
-                      <Link prefetch={false} href="/analytics" className="font-medium text-ink hover:text-accent">
+                      <Go href="/analytics" className="font-medium text-ink hover:text-accent">
                         {t("Analytics", "التحليلات")}
-                      </Link>
+                      </Go>
                     </>
                   ) : null}
                 </p>
@@ -440,13 +482,13 @@ export async function DashboardView({ data }: { data: DashboardData }) {
       <div className="grid gap-6 xl:grid-cols-3">
         <Panel className="xl:col-span-2">
           <PanelHeader title={t("Recent meetings", "الاجتماعات الأخيرة")}>
-            <Link prefetch={false}
+            <Go
               href={meetingsHref}
               className="inline-flex items-center gap-1 text-[13px] font-medium text-ink hover:text-accent"
             >
               {t(`All ${data.totalMeetings}`, `الكل ${data.totalMeetings}`)}
               <ArrowRight className="size-3.5 rtl:-scale-x-100" strokeWidth={1.75} />
-            </Link>
+            </Go>
           </PanelHeader>
           <div className="overflow-x-auto">
             <table className="data-table min-w-[560px]">
@@ -474,8 +516,8 @@ export async function DashboardView({ data }: { data: DashboardData }) {
                 {data.recent.map((m) => (
                   <tr key={m.id} className="relative" data-clickable="true">
                     <td className="mono whitespace-nowrap text-muted">
-                      <Link prefetch={false}
-                        href={historyHref(m.codes)}
+                      <Go
+                        href={historyHref(m.codes, data.canHistory)}
                         className={STRETCH}
                         aria-label={t(
                           `History of ${peopleLabel(m.people)} (${m.id})`,
@@ -483,7 +525,7 @@ export async function DashboardView({ data }: { data: DashboardData }) {
                         )}
                       >
                         {m.id}
-                      </Link>
+                      </Go>
                     </td>
                     <td className="num text-end whitespace-nowrap">{shortDate(m.date, lang)}</td>
                     <td className="min-w-0">
@@ -532,12 +574,12 @@ export async function DashboardView({ data }: { data: DashboardData }) {
                   <li key={m.code} className="relative border-t border-rule py-2.5">
                     <div className="flex items-baseline justify-between gap-3">
                       {data.canFeedback ? (
-                        <Link prefetch={false}
+                        <Go
                           href={`/feedback?mgr=${encodeURIComponent(m.code)}`}
                           className={cn("min-w-0 truncate text-[14px] text-ink hover:text-accent", STRETCH)}
                         >
                           {m.name}
-                        </Link>
+                        </Go>
                       ) : (
                         <span className="min-w-0 truncate text-[14px] text-ink">{m.name}</span>
                       )}

@@ -22,7 +22,8 @@ export default async function DashboardPage() {
   const [{ employees, managers }, meetings, followups] = await Promise.all([
     hrxEmployees(),
     listMeetings(),
-    listFollowups(),
+    // Follow-up figures only for people allowed to see follow-ups.
+    canAccessView(user, "follow-ups") ? listFollowups() : Promise.resolve([]),
   ]);
   // One HRX call for the cycle; empty when this person has no feedback permission.
   const cycleFeedback =
@@ -111,6 +112,8 @@ export default async function DashboardPage() {
     canAnalytics: canAccessView(user, "analytics"),
     canFeedback: canAccessView(user, "feedback"),
     canMeetings: canAccessView(user, "meetings"),
+    canFollowups: canAccessView(user, "follow-ups"),
+    canHistory: canAccessView(user, "employees"),
   };
 
   return <DashboardView data={data} />;
