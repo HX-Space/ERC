@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { currentSession } from "@/lib/session";
 import { refreshUsersFromHrx } from "@/lib/hrx-live";
 import { can } from "@/lib/rbac";
 import { listUsers } from "@/repositories/users";
 import { AdminView } from "./components/AdminView";
 
 export default async function AdminPage() {
-  const session = await auth();
+  const session = await currentSession();
   if (!session?.user || !can(session.user, "erc.users.manage")) {
     redirect("/meetings");
   }

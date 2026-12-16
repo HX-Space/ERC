@@ -1,6 +1,6 @@
 import { cache } from "react";
-import { ercCall, ercList, readOrEmpty, toFeedback, type HrxFile } from "@/lib/hrx-erc";
-import { visibleEmployeeCodes } from "@/lib/hrx-live";
+import { ercCall, ercList as readHrxList, readOrEmpty, toFeedback, type HrxFile } from "@/lib/hrx-erc";
+import { hrxEmployees, visibleEmployeeCodes } from "@/lib/hrx-live";
 import type { FeedbackAiSummary, FeedbackMode, FeedbackStatus, ManagerFeedbackRecord } from "@/types";
 
 /** Keeps feedback about the person's own employees only. */
@@ -67,4 +67,10 @@ export async function saveFeedback(
       attachments: files,
     }),
   );
+}
+
+/** Reads an HRX list while the person's employee list (needed to filter it) loads at the same time. */
+function ercList(...args: Parameters<typeof readHrxList>) {
+  void hrxEmployees();
+  return readHrxList(...args);
 }

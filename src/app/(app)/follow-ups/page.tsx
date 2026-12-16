@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { currentSession } from "@/lib/session";
 import { can } from "@/lib/rbac";
 import { listFollowups } from "@/repositories/followups";
 import { attachmentsEnabled } from "@/lib/attachments-server";
@@ -11,7 +11,7 @@ export default async function FollowupsPage({
 }: {
   searchParams: Promise<{ filter?: string }>;
 }) {
-  const session = await auth();
+  const session = await currentSession();
   const { filter } = await searchParams;
   const initialFilter = FILTERS.find((f) => f.toLowerCase() === filter?.toLowerCase()) ?? "Open";
   const [followups, attachmentsOn] = await Promise.all([

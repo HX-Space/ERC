@@ -1,6 +1,6 @@
 import { cache } from "react";
-import { ercCall, ercList, readOrEmpty, toMeeting, type HrxFile } from "@/lib/hrx-erc";
-import { onlyMyEmployees } from "@/lib/hrx-live";
+import { ercCall, ercList as readHrxList, readOrEmpty, toMeeting, type HrxFile } from "@/lib/hrx-erc";
+import { hrxEmployees, onlyMyEmployees } from "@/lib/hrx-live";
 import type { CreateMeetingInput, MeetingRecord } from "@/types";
 
 /** GET /api/v1/erc/meetings: every meeting the signed-in person may see, newest first. */
@@ -47,4 +47,10 @@ export async function createMeeting(input: CreateMeetingInput, files: HrxFile[])
     attachments: files,
   });
   return toMeeting(data);
+}
+
+/** Reads an HRX list while the person's employee list (needed to filter it) loads at the same time. */
+function ercList(...args: Parameters<typeof readHrxList>) {
+  void hrxEmployees();
+  return readHrxList(...args);
 }

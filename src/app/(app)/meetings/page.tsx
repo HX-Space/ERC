@@ -1,5 +1,5 @@
 import { hrxEmployees } from "@/lib/hrx-live";
-import { auth } from "@/lib/auth";
+import { currentSession } from "@/lib/session";
 import { can } from "@/lib/rbac";
 import { isOverdue } from "@/lib/followups";
 import { listFollowups } from "@/repositories/followups";
@@ -8,7 +8,7 @@ import { attachmentsEnabled } from "@/lib/attachments-server";
 import { MeetingsView } from "./components/MeetingsView";
 
 export default async function MeetingsPage() {
-  const session = await auth();
+  const session = await currentSession();
   const [{ employees }, meetings, followups, attachmentsOn] = await Promise.all([
     hrxEmployees(),
     listMeetings(),

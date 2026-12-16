@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { currentSession } from "@/lib/session";
 import { can, viewsFor } from "@/lib/rbac";
 import { isOverdue } from "@/lib/followups";
 import { ROLE_LABELS, ROLE_LABELS_AR } from "@/lib/constants";
@@ -14,7 +14,7 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await auth();
+  const session = await currentSession();
   if (!session?.user) redirect("/login");
 
   const lang = await getLang();

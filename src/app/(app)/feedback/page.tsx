@@ -1,5 +1,5 @@
 import { hrxEmployees } from "@/lib/hrx-live";
-import { auth } from "@/lib/auth";
+import { currentSession } from "@/lib/session";
 import { can } from "@/lib/rbac";
 import { FEEDBACK_CYCLE } from "@/lib/constants";
 import { listFeedbackForCycle } from "@/repositories/feedback";
@@ -11,7 +11,7 @@ export default async function FeedbackPage({
 }: {
   searchParams: Promise<{ mgr?: string }>;
 }) {
-  const session = await auth();
+  const session = await currentSession();
   const params = await searchParams;
   const { employees, managers } = await hrxEmployees();
 

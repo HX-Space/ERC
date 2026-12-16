@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { currentSession } from "@/lib/session";
 import { can } from "@/lib/rbac";
 import { listFeedbackForEmployee } from "@/repositories/feedback";
 import { listFollowupsForEmployee } from "@/repositories/followups";
@@ -11,16 +11,19 @@ export default async function EmployeesPage({
 }: {
   searchParams: Promise<{ code?: string }>;
 }) {
-  const session = await auth();
+  const session = await currentSession();
   const params = await searchParams;
+  const recordsFor = (code: string) =>
+    Promise.all([listMeetingsForEmployee(code), listFeedbackForEmployee(code), listFollowupsForEmployee(code)]);
+  // The employee in the link is read alongside the employee list, so both HRX waits overlap.
+  const linked = params.code ? recordsFor(params.code) : null;
+  linked?.catch(() => {}); // used (and its errors seen) only if that employee is allowed
   const { employees, departments, titles } = await hrxEmployees();
   // Only an employee HRX returned for this person; any other code in the link is ignored.
   const code = employees.some((e) => e.code === params.code) ? params.code! : employees[0]?.code || "";
-  const [meetings, feedback, followups] = await Promise.all([
-    code ? listMeetingsForEmployee(code) : Promise.resolve([]),
-    code ? listFeedbackForEmployee(code) : Promise.resolve([]),
-    code ? listFollowupsForEmployee(code) : Promise.resolve([]),
-  ]);
+  const [meetings, feedback, followups] = !code
+    ? [[], [], []]
+    : await (code === params.code && linked ? linked : recordsFor(code));
 
   return (
     <EmployeesView

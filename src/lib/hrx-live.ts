@@ -1,7 +1,6 @@
 import { cache } from "react";
 import { HrxError, fetchErcEmployees, fetchErcUsers, getSyncState, hrxEnabled, setSyncState, toDirectory } from "@/lib/hrx-server";
 import { currentHrxToken } from "@/lib/hrx-session";
-import { importDirectory, listEmployees, listManagers, type DirectoryRow } from "@/repositories/employees";
 import type { EmployeeRecord, ManagerRecord } from "@/types";
 import { upsertHrxUser } from "@/repositories/users";
 
@@ -26,7 +25,7 @@ const sortedSet = (values: string[]) => [...new Set(values.filter((v) => v && v 
 /**
  * The employees HRX returns for the signed-in person, read when a page opens (once per request).
  * Every list and dropdown on the page is built from this, so a person only sees who HRX allows.
- * ERC's stored copy is refreshed because meetings and feedback still reference it.
+ * Built in memory from HRX's answer: nothing is read from or written to ERC's database here.
  */
 export const hrxEmployees = cache(async (): Promise<HrxEmployees> => {
   const empty = (issue: HrxReadIssue): HrxEmployees => ({ issue, employees: [], managers: [], departments: [], titles: [] });
@@ -34,24 +33,16 @@ export const hrxEmployees = cache(async (): Promise<HrxEmployees> => {
   const token = await currentHrxToken();
   if (!token) return empty("denied");
   try {
-    const rows = await fetchErcEmployees(token);
-    const stored = await listEmployees();
-    const known = new Map<string, DirectoryRow>(
-      stored.map((e) => [
-        e.code,
-        { code: e.code, name: e.name, title: e.title, department: e.department, unit: e.unit, team: e.team, managerCode: e.managerCode, status: e.status },
-      ]),
-    );
-    const { managers, employees: fromHrx } = toDirectory(rows, known);
-    if (fromHrx.length) await importDirectory(managers, fromHrx);
-
-    const codes = new Set(fromHrx.map((e) => e.code));
-    const employees = (await listEmployees()).filter((e) => codes.has(e.code));
+    const { managers: allManagers, employees: rows } = toDirectory(await fetchErcEmployees(token));
+    const managerName = new Map(allManagers.map((m) => [m.code, m.name]));
+    const employees: EmployeeRecord[] = rows
+      .map((e) => ({ ...e, managerName: managerName.get(e.managerCode) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
     const managerCodes = new Set(employees.map((e) => e.managerCode));
     return {
       issue: null,
       employees,
-      managers: (await listManagers()).filter((m) => managerCodes.has(m.code)),
+      managers: allManagers.filter((m) => managerCodes.has(m.code)).sort((a, b) => a.name.localeCompare(b.name)),
       departments: sortedSet(employees.map((e) => e.department)),
       titles: sortedSet(employees.map((e) => e.title)),
     };
