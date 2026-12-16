@@ -1,8 +1,7 @@
 import { cache } from "react";
-import { HrxError, fetchErcEmployees, fetchErcUsers, getSyncState, hrxEnabled, setSyncState, toDirectory } from "@/lib/hrx-server";
+import { HrxError, fetchErcEmployees, fetchErcUsers, hrxEnabled, toDirectory } from "@/lib/hrx-server";
 import { currentHrxToken } from "@/lib/hrx-session";
-import type { EmployeeRecord, ManagerRecord } from "@/types";
-import { upsertHrxUser } from "@/repositories/users";
+import type { EmployeeRecord, ManagerRecord, UserRecord } from "@/types";
 
 /** Why a live read from HRX failed, or null when it worked. */
 export type HrxReadIssue = "unavailable" | "denied" | null;
@@ -63,31 +62,26 @@ export async function onlyMyEmployees<R extends { employeeCodes: string[] }>(rec
   return records.filter((r) => r.employeeCodes.some((c) => mine.has(c)));
 }
 
-const USERS_CURSOR = "hrx_users_cursor";
-
-/** Applies HRX's ERC user changes (role, permissions, revocations) on every Admin page load. */
-export const refreshUsersFromHrx = cache(async (): Promise<HrxReadIssue> => {
-  if (!hrxEnabled()) return "unavailable";
-  const startedAt = new Date().toISOString();
+/** The ERC users HRX has assigned, read from HRX each time Admin opens. */
+export async function hrxUsers(): Promise<{ issue: HrxReadIssue; users: UserRecord[] }> {
+  if (!hrxEnabled()) return { issue: "unavailable", users: [] };
   try {
-    const { users, cursor } = await fetchErcUsers((await getSyncState(USERS_CURSOR)) ?? undefined);
-    for (const u of users) {
-      const a = u.authorization;
-      await upsertHrxUser({
-        employeeCode: u.identity.employeeCode,
-        email: u.identity.email,
-        name: u.identity.name,
-        role: a.role,
-        roleName: a.roleName,
-        managerCode: a.managerCode ?? (a.role === "MANAGER" ? u.identity.employeeCode : null),
-        permissions: a.permissions,
-        active: u.active,
-      });
-    }
-    await setSyncState(USERS_CURSOR, cursor ?? startedAt);
-    return null;
+    const { users } = await fetchErcUsers();
+    return {
+      issue: null,
+      users: users
+        .map(({ identity: i, authorization: a, active }) => ({
+          id: i.employeeCode,
+          email: i.email,
+          name: i.name,
+          role: a.role,
+          managerCode: a.managerCode ?? (a.role === "MANAGER" ? i.employeeCode : null),
+          isActive: active,
+        }))
+        .sort((x, y) => x.name.localeCompare(y.name)),
+    };
   } catch (error) {
     console.warn(`[hrx] live users read failed: ${error instanceof HrxError ? error.kind : "error"}`);
-    return issueOf(error);
+    return { issue: issueOf(error), users: [] };
   }
-});
+}

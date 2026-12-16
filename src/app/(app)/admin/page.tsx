@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
 import { currentSession } from "@/lib/session";
-import { refreshUsersFromHrx } from "@/lib/hrx-live";
+import { hrxUsers } from "@/lib/hrx-live";
 import { can } from "@/lib/rbac";
-import { listUsers } from "@/repositories/users";
 import { AdminView } from "./components/AdminView";
 
 export default async function AdminPage() {
@@ -11,8 +10,7 @@ export default async function AdminPage() {
     redirect("/meetings");
   }
 
-  const issue = await refreshUsersFromHrx();
-  const users = await listUsers();
+  const { issue, users } = await hrxUsers();
 
   return <AdminView users={users} hrxIssue={issue !== null} />;
 }

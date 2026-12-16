@@ -26,8 +26,8 @@ export function AdminView({ users, hrxIssue = false }: { users: UserRecord[]; hr
           {hrxIssue ? (
             <p className="mt-1 text-[12px] text-warn!">
               {t(
-                "HRX is not reachable right now, so this list may be out of date.",
-                "تعذر الوصول إلى HRX حالياً، لذا قد لا تكون هذه القائمة محدّثة.",
+                "HRX is not reachable right now, so the users cannot be shown.",
+                "تعذر الوصول إلى HRX حالياً، لذا لا يمكن عرض المستخدمين.",
               )}
             </p>
           ) : null}

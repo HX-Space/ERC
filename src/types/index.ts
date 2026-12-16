@@ -35,7 +35,6 @@ export interface UserRecord {
   role: UserRole;
   managerCode: string | null;
   isActive: boolean;
-  createdAt: string;
 }
 
 export interface ManagerRecord {

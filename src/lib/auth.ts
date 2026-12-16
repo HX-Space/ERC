@@ -1,7 +1,6 @@
 import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { z } from "zod";
-import { query } from "@/lib/db";
 import {
   HrxError,
   hrxEnabled,
@@ -12,7 +11,6 @@ import {
   type HrxIdentity,
 } from "@/lib/hrx-server";
 import { ROLE_PERMISSIONS } from "@/lib/permissions";
-import { setHrxAccess, upsertHrxUser } from "@/repositories/users";
 import type { UserRole } from "@/types";
 
 /** Shown on the login page; `code` says why sign-in failed. */
@@ -41,21 +39,14 @@ type SignedIn = {
   hrxToken: string | null;
 };
 
-/** Saves the HRX employee as an ERC account and returns the session user. */
-async function fromHrx(token: string, identity: HrxIdentity, a: HrxAuthorization): Promise<SignedIn> {
+/**
+ * The session user, built from what HRX returned. It is kept only in the encrypted session
+ * cookie, so pages never ask HRX (or a database) who the person is again.
+ */
+function fromHrx(token: string, identity: HrxIdentity, a: HrxAuthorization): SignedIn {
   if (!a.permissions.length) throw new SignInError("no_access"); // [] means no access, never "role defaults"
-  const id = await upsertHrxUser({
-    employeeCode: identity.employeeCode,
-    email: identity.email,
-    name: identity.name,
-    role: a.role,
-    roleName: a.roleName,
-    managerCode: a.managerCode ?? (a.role === "MANAGER" ? identity.employeeCode : null),
-    permissions: a.permissions,
-    active: true,
-  });
   return {
-    id,
+    id: identity.employeeCode,
     email: identity.email,
     name: identity.name,
     role: a.role,
@@ -89,7 +80,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         // HRX ERP is the source of truth: it checks the password, the ERC role and permissions.
         try {
           const s = await hrxLogin(email, password);
-          return await fromHrx(s.token, s.identity, s.authorization);
+          return fromHrx(s.token, s.identity, s.authorization);
         } catch (error) {
           if (error instanceof SignInError) throw error;
           const kind = error instanceof HrxError ? error.kind : "unavailable";
@@ -116,7 +107,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         try {
           const { identity, authorization } = await hrxPermissions(token);
           if (!identity) throw new SignInError("launch");
-          return await fromHrx(token, identity, authorization);
+          return fromHrx(token, identity, authorization);
         } catch (error) {
           if (error instanceof SignInError) throw error;
           throw new SignInError(error instanceof HrxError && error.kind === "unavailable" ? "hrx_down" : "launch");
@@ -142,50 +133,23 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.hrxCheckedAt = Date.now();
         return token;
       }
-      if (!token.id) return null;
-      if (!token.hrxToken) return null; // local accounts no longer exist: sign out old local sessions
+      if (!token.id || !token.hrxToken) return null; // sessions from before HRX sign-in are signed out
 
-      // HRX users: re-read role and permissions from HRX every few minutes. 401/403 = revoked.
-      if (token.hrxToken && Date.now() - (token.hrxCheckedAt ?? 0) > HRX_RECHECK_MS) {
+      // Role and permissions live in the cookie and are re-read from HRX every few minutes,
+      // not on every request. 401/403 or no permissions = access removed in HRX: signed out.
+      if (Date.now() - (token.hrxCheckedAt ?? 0) > HRX_RECHECK_MS) {
         try {
-          const { authorization } = await hrxPermissions(token.hrxToken);
+          const { identity, authorization } = await hrxPermissions(token.hrxToken);
           if (!authorization.permissions.length) return null;
-          const managerCode = authorization.managerCode ?? token.managerCode ?? null;
-          await setHrxAccess(token.id, { ...authorization, managerCode });
+          if (identity?.name) token.name = identity.name;
           token.role = authorization.role;
           token.permissions = authorization.permissions;
-          token.managerCode = managerCode;
+          token.managerCode = authorization.managerCode ?? token.managerCode ?? null;
           token.hrxCheckedAt = Date.now();
         } catch (error) {
           if (error instanceof HrxError && (error.kind === "auth" || error.kind === "forbidden")) return null;
           // HRX briefly unreachable: keep the session and try again on the next request.
         }
-      }
-
-      // Every request: the ERC account must still be active (users sync or Admin can disable it).
-      try {
-        const { rows } = await query<{
-          name: string;
-          role: UserRole;
-          manager_code: string | null;
-          is_active: boolean;
-          permissions: string[] | null;
-        }>(
-          `SELECT u.name, u.role, u.manager_code, u.is_active, h.permissions
-             FROM employee_relations_users u
-             LEFT JOIN employee_relations_user_hrx h ON h.user_id = u.id
-            WHERE u.id = $1`,
-          [token.id],
-        );
-        const account = rows[0];
-        if (!account || !account.is_active) return null; // signed out
-        token.name = account.name;
-        token.role = account.role;
-        token.managerCode = account.manager_code;
-        token.permissions = account.permissions ?? ROLE_PERMISSIONS[account.role];
-        if (!token.permissions.length) return null;
-      } catch {
-        // Database briefly unreachable (or 004 not applied): keep the current session.
       }
       return token;
     },

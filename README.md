@@ -11,15 +11,14 @@ Inspired by an internal HTML prototype for feature scope only; the UI is a custo
 | Framework | Next.js 16 (App Router), React 19, TypeScript |
 | Styling | Tailwind CSS 4, Framer Motion, next-themes |
 | Auth | Auth.js v5 (credentials + JWT) |
-| Data | PostgreSQL via raw `pg` + one initial SQL file |
+| Data | HRX ERP API (ERC keeps no database) |
 | AI | OpenAI (Chat Completions with strict JSON schemas, audio transcription) behind `OPENAI_API_KEY`; built-in local engine when no key is set |
 | Icons | Lucide React |
 
 **Hard constraints**
 
-- **No Prisma** — repositories use parameterized SQL through `pg`
-- **Local development never touches production** — with `next dev`, a non-local `DATABASE_URL` is refused unless `ALLOW_REMOTE_DB=true`; `db:migrate` and `db:seed` run against `localhost` only, with no override
-- Local Docker Postgres for development (host port **5435**)
+- **No database** — HRX ERP stores everything; ERC reads and writes it through the HRX API
+- The signed-in person lives in an encrypted session cookie, rechecked with HRX every few minutes
 
 ## Features
 
@@ -97,9 +96,6 @@ Permissions helpers live in `src/lib/rbac.ts` (create meetings, close follow-ups
 ## Project structure
 
 ```
-db/migrations/          SQL schema (001_init.sql)
-scripts/                migrate.ts, seed.ts
-docker-compose.yml      local Postgres :5435
 src/
   app/
     login/              sign-in (forced light shell)
@@ -117,8 +113,8 @@ src/
   components/
     shell/              AppSidebar
     ui/                 button, panel, pill, drawer, toast, …
-  lib/                  db, auth, rbac, pulse, ai (local engine), ai-server (OpenAI), …
-  repositories/         raw SQL data access
+  lib/                  auth, rbac, pulse, ai (local engine), ai-server (OpenAI), …
+  repositories/         HRX reads and writes per record type
   types/                shared TypeScript types
   proxy.ts              auth + RBAC gate
 ```
@@ -128,22 +124,17 @@ src/
 ### Prerequisites
 
 - Node.js 20+
-- Docker Desktop (for Postgres)
 
 ### Steps
 
 ```bash
-docker compose up -d
 cp .env.example .env.local
 # Set AUTH_SECRET to a long random string
 npm install
-npm run db:migrate
 npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) and sign in with an HRX account that has an ERC role. Sign-in needs the three `HRX_API_*` variables; there are no local accounts.
-
-`npm run db:seed` is optional and only for a quick local demo; it fills the local database with sample people and meetings.
 
 ### Environment
 
@@ -151,7 +142,6 @@ All configuration comes from environment variables: `.env.local` locally, **Proj
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | yes | Postgres connection string. SSL is used automatically for non-local hosts |
 | `AUTH_SECRET` | yes | Auth.js secret (long random string) |
 | `AUTH_TRUST_HOST` | yes | `true` |
 | `NEXTAUTH_URL` | local | App origin locally; on Vercel leave unset or set to the production domain |
@@ -160,8 +150,6 @@ All configuration comes from environment variables: `.env.local` locally, **Proj
 | `OPENAI_TRANSCRIBE_MODEL` | no | Transcription model, default `gpt-4o-mini-transcribe` |
 | `OPENAI_BASE_URL` | no | Default `https://api.openai.com/v1` |
 | `NEXT_PUBLIC_APP_TIMEZONE` | no | Organisation timezone for “today” and due dates, default `Africa/Cairo` |
-| `DATABASE_POOL_MAX` | no | Connections per server instance (default 3 on Vercel, 10 locally) |
-| `ALLOW_REMOTE_DB` | no | Local only: allow `next dev` to use a non-local database |
 | `CLOUDINARY_CLOUD_NAME` | no | Cloudinary cloud name. With the two below, turns on file attachments |
 | `CLOUDINARY_API_KEY` | no | Cloudinary API key |
 | `CLOUDINARY_API_SECRET` | no | Cloudinary API secret (server only, never sent to the browser) |
@@ -169,35 +157,22 @@ All configuration comes from environment variables: `.env.local` locally, **Proj
 | `HRX_API_USERNAME` | no | HRX integration username (HTTP Basic). Sign-in needs the base URL, username and secret |
 | `HRX_API_SECRET` | no | HRX integration secret (server only) |
 
-### Initial SQL
-
-`db/migrations/001_init.sql` is the whole schema, with no data. Every table, enum type and index it creates is prefixed `employee_relations_`, so it sits safely beside other tables in a shared database (an existing `users`, `managers` or `employees` table is never touched). The file only creates objects; it contains no `DROP`, `DELETE`, `TRUNCATE` or `ALTER`.
-
-Run it once, as a single transaction, so any error rolls everything back:
-
-```bash
-psql "<connection-url>" -v ON_ERROR_STOP=1 --single-transaction -f db/migrations/001_init.sql
-```
-
-Running it a second time stops at the first statement and changes nothing. The `employee_relations_ai_cache` table at its end is optional: without it, AI answers are simply not cached.
-
 ### HRX ERP: sign-in, roles and permissions
 
 When the three `HRX_API_*` variables are set, HRX ERP is the source of truth for who may use ERC (HRX collection "External Systems / ERC"). There are no sync buttons: pages read HRX every time they load (see below).
 
-- **Sign in.** The login form sends the work email or employee code and password to `POST /api/v1/erc/login` (Basic auth with ERC's integration credentials). HRX checks the password, the ERC role and the effective permissions; ERC stores the person as an account (no ERC password) plus `employee_relations_user_hrx` (employee code, role name, permissions). No ERC role, or an empty permission list, means no access.
+- **Sign in.** The login form sends the work email or employee code and password to `POST /api/v1/erc/login` (Basic auth with ERC's integration credentials). HRX checks the password, the ERC role and the effective permissions. ERC keeps the person (employee code, name, role, permissions, HRX token) only in the encrypted session cookie, so pages do not ask HRX who they are again. No ERC role, or an empty permission list, means no access.
 - **Open ERC from HRX.** HRX can send the employee straight in: `POST /api/hrx/launch` (form fields `token`, optional `next`) or `GET /api/hrx/launch?token=…&next=/meetings`, where `token` is the ERC access token HRX issued for that employee. ERC validates it with `GET /api/v1/erc/permissions`, starts the session and opens `next` (ERC paths only).
 - **Permissions.** Every page and action checks a permission key (`src/lib/permissions.ts`, documented in `docs/erc-roles-permissions.json`), not the role name. Users get exactly the list HRX sends.
 - **Staying in sync.** Every `HRX_RECHECK_SECONDS` (default 300) ERC re-reads the user's role and permissions from `GET /api/v1/erc/permissions`; 401/403 there ends the ERC session. Signing out also revokes the HRX token (`POST /api/v1/erc/logout`).
-- **Admin** reads `GET /api/v1/integrations/erc-users` each time it opens (incremental via `meta.generated_at`). `active: false` disables the ERC account.
-- **Employees.** Directory, Meetings, History, Feedback, Dashboard and Analytics read `GET /api/v1/erc/employees` with the signed-in person's HRX token each time they open, so ERC only receives employees that person may see in HRX. ERC keeps a copy only because meetings and feedback still reference employees until HRX stores them. Fields HRX does not send (job title, team) keep their current value. Nothing is deleted. If HRX is unreachable the page shows the last copy and says so.
+- **Admin** shows `GET /api/v1/integrations/erc-users` as HRX returns it each time it opens. `active: false` shows as Disabled; that person cannot sign in.
+- **Employees.** Directory, Meetings, History, Feedback, Dashboard and Analytics read `GET /api/v1/erc/employees` with the signed-in person's HRX token each time they open, so ERC only receives employees that person may see in HRX. Nothing is stored. If HRX is unreachable the page says so.
 - **No local sign-in.** Only HRX accounts can sign in; there is no setup page and no break-glass password.
-- **Database.** `003_hrx_sync.sql` (sync state) and `004_hrx_auth.sql` (HRX user link) only create tables; run them once like the others.
 - HRX accepts requests only from **allowlisted source IPs**. On Vercel that needs a fixed outbound IP (Vercel Static IPs) on the HRX allowlist; otherwise HRX answers 403 and the app says so.
 
 ### Attachments (Cloudinary)
 
-`db/migrations/002_attachments.sql` adds one table, `employee_relations_attachments`, and one index. It only creates; run it once the same way as `001_init.sql`. Attachments appear in the app only when this table exists **and** the three `CLOUDINARY_*` variables are set; otherwise the attach buttons are hidden and nothing else changes.
+Attachments appear in the app only when the three `CLOUDINARY_*` variables are set; otherwise the attach buttons are hidden and nothing else changes. The file details are saved in HRX.
 
 - Where: meeting records, closing a follow-up (proof), and manager feedback (recorded voice notes are kept as audio).
 - Files: PDF, Word, Excel, PNG/JPG, MP3/M4A/WAV/WebM/OGG, up to 25 MB each, 5 per save.
@@ -211,39 +186,6 @@ When the three `HRX_API_*` variables are set, HRX ERP is the source of truth for
 | `npm run dev` | Next.js dev server |
 | `npm run build` / `start` | Production build & serve |
 | `npm run lint` | ESLint |
-| `npm run db:migrate` | Apply `db/migrations/*.sql` to the **local** database |
-| `npm run db:seed` | Optional local demo data (local database only) |
-
-### Docker Postgres
-
-- Image: `postgres:16-alpine`
-- Host port: **5435** → container `5432` (avoids common Windows Postgres conflicts on 5433)
-- User / password / DB: `er` / `er_local_dev` / `employee_relations`
-- Volume: `er_pg_data`
-
-## Demo accounts
-
-Only when you ran `npm run db:seed` locally. These local accounts can no longer sign in (sign-in is HRX only); they remain as sample data. Password for all: `Password123!`
-
-| Email | Role |
-| --- | --- |
-| `admin@relations.local` | Admin |
-| `fatma@relations.local` | ER Specialist |
-| `hr@relations.local` | HR |
-| `karim@relations.local` | Manager (M01) |
-| `heba@relations.local` | Manager (M02) |
-
-## Data model (overview)
-
-Enums and tables are defined in `db/migrations/001_init.sql`; every name below carries the `employee_relations_` prefix in the database:
-
-- **users** — email, bcrypt password, role, optional `manager_code`
-- **managers** / **employees** — org hierarchy
-- **meetings** — type, channel, outcomes, pulse JSON, AI summary fields
-- **meeting_employees** — participants
-- **followups** — open/closed items linked to meetings
-- **manager_feedback** — written/voice feedback cycles
-- **ai_cache** — cached AI responses, keyed by a hash of the request (optional)
 
 ## AI
 
@@ -258,7 +200,6 @@ All AI runs on the server (`src/lib/ai-server.ts`); the key never reaches the br
 
 - Every result shows which engine produced it (the model name, or “Local engine”).
 - If OpenAI fails (network, quota), the local engine answers and the screen says so.
-- Identical requests are served from `employee_relations_ai_cache`, so reopening the same analytics selection costs nothing.
 - The ER specialist decides what is kept: an AI summary is saved only when accepted, and suggested follow-ups are added one by one.
 
 ## Conventions
@@ -266,5 +207,5 @@ All AI runs on the server (`src/lib/ai-server.ts`); the key never reaches the br
 - Types and interfaces live under `src/types/`
 - Page-specific UI lives in a `components/` folder next to that page
 - Server mutations go through `src/app/actions/*`
-- Data access goes through `src/repositories/*` (no ORM)
+- HRX reads and writes go through `src/repositories/*`
 - Prefer `fetch` for client REST where applicable; this app mostly uses server components + server actions

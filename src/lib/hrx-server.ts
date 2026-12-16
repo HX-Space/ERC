@@ -1,8 +1,18 @@
-import { query } from "@/lib/db";
 import { recordHrxCall } from "@/lib/hrx-log";
 import { isPermission, type Permission } from "@/lib/permissions";
-import type { DirectoryRow } from "@/repositories/employees";
 import type { ManagerRecord, UserRole } from "@/types";
+
+/** One employee as read from HRX. */
+export interface DirectoryRow {
+  code: string;
+  name: string;
+  title: string;
+  department: string;
+  unit: string;
+  team: string;
+  managerCode: string;
+  status: "Active" | "Inactive";
+}
 
 /**
  * HRX ERP "External Systems / ERC" API. HRX is the source of truth for who may use ERC,
@@ -348,27 +358,4 @@ export async function fetchErcUsers(updatedSince?: string): Promise<{ users: Hrx
     if (!got.length) break;
   }
   return { users, cursor };
-}
-
-/* ---------- Sync state (table from 003_hrx_sync.sql) ---------- */
-
-export async function getSyncState(key: string): Promise<string | null> {
-  try {
-    const { rows } = await query<{ value: string }>(`SELECT value FROM employee_relations_sync_state WHERE key = $1`, [key]);
-    return rows[0]?.value ?? null;
-  } catch {
-    return null; // table not created yet: behave as "never synced"
-  }
-}
-
-export async function setSyncState(key: string, value: string): Promise<void> {
-  try {
-    await query(
-      `INSERT INTO employee_relations_sync_state (key, value, updated_at) VALUES ($1, $2, NOW())
-       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
-      [key, value],
-    );
-  } catch {
-    /* table not created yet: sync still works */
-  }
 }

@@ -1,5 +1,3 @@
-import { createHash } from "crypto";
-import { query } from "@/lib/db";
 import { addDaysIso, todayIso } from "@/lib/format";
 import {
   ANALYTICS_THEMES,
@@ -48,28 +46,8 @@ export function aiStatus(): { enabled: boolean; model: string } {
   return { enabled: c.enabled, model: c.enabled ? c.model : "local" };
 }
 
-/* ---------- Cache ---------- */
-
-async function cached<T>(kind: string, model: string, input: unknown, run: () => Promise<T>): Promise<T> {
-  const key = createHash("sha256").update(`${kind}|${model}|${JSON.stringify(input)}`).digest("hex");
-  try {
-    const hit = await query<{ result: T }>(`SELECT result FROM employee_relations_ai_cache WHERE key = $1`, [key]);
-    if (hit.rows[0]) return hit.rows[0].result;
-  } catch {
-    // ai_cache is optional (a database created before it existed simply skips caching).
-  }
-  const result = await run();
-  try {
-    await query(
-      `INSERT INTO employee_relations_ai_cache (key, kind, model, result) VALUES ($1, $2, $3, $4)
-       ON CONFLICT (key) DO NOTHING`,
-      [key, kind, model, JSON.stringify(result)],
-    );
-  } catch {
-    /* optional */
-  }
-  return result;
-}
+/** Runs an AI request. Results are not stored: ERC keeps no database. */
+const run = <T,>(request: () => Promise<T>): Promise<T> => request();
 
 /* ---------- OpenAI transport ---------- */
 
@@ -148,10 +126,9 @@ export interface MeetingNotes {
 }
 
 export async function meetingAssist(notes: MeetingNotes): Promise<MeetingAiAssist & AiMeta> {
-  const c = aiConfig();
   const out = await withFallback(
     () =>
-      cached("meeting-assist", c.model, notes, async () => {
+      run(async () => {
         const r = await chatJson<{
           summary: string;
           risks: string[];
@@ -199,10 +176,9 @@ export async function meetingAssist(notes: MeetingNotes): Promise<MeetingAiAssis
 /* ---------- Manager feedback ---------- */
 
 export async function feedbackSummary(body: string): Promise<{ summary: FeedbackAiSummary } & AiMeta> {
-  const c = aiConfig();
   const out = await withFallback(
     () =>
-      cached("feedback-summary", c.model, body, () =>
+      run(() =>
         chatJson<FeedbackAiSummary>(
           `${PRIVACY} A manager wrote (or dictated) year-end feedback about one employee. Organise it into ` +
             "strengths, development areas, concerns and recommendations. Each item is one short sentence taken " +
@@ -259,7 +235,6 @@ function localInsights(meetings: MeetingRecord[]): AnalyticsInsights {
 const clip = (s: string, n = 280) => (s.length > n ? `${s.slice(0, n)}…` : s);
 
 export async function analyticsInsights(meetings: MeetingRecord[]): Promise<{ insights: AnalyticsInsights } & AiMeta> {
-  const c = aiConfig();
   // Most recent 300 meetings, each note clipped: keeps a large history within one request.
   const sample = [...meetings]
     .sort((a, b) => b.meetingDate.localeCompare(a.meetingDate))
@@ -279,7 +254,7 @@ export async function analyticsInsights(meetings: MeetingRecord[]): Promise<{ in
 
   const out = await withFallback(
     () =>
-      cached("analytics-insights", c.model, sample, async () => {
+      run(async () => {
         if (!sample.length) return localInsights([]);
         const r = await chatJson<{
           summary: string;
