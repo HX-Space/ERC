@@ -21,6 +21,7 @@ export function MeetingsView({
   canCreate,
   overdueCount,
   attachmentsOn = false,
+  openNew = false,
 }: {
   meetings: MeetingRecord[];
   followups: FollowupRecord[];
@@ -28,10 +29,12 @@ export function MeetingsView({
   canCreate: boolean;
   overdueCount: number;
   attachmentsOn?: boolean;
+  /** Opened from /meetings?new=true: start with the new meeting form open. */
+  openNew?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(openNew && canCreate);
   const t = useT();
   const uiLang = useLang();
   const fmtDate = (iso: string | null | undefined) => formatDate(iso, uiLang);
@@ -205,7 +208,11 @@ export function MeetingsView({
       <MeetingFormDrawer
         open={creating}
         employees={employees}
-        onClose={() => setCreating(false)}
+        onClose={() => {
+          setCreating(false);
+          // Drop ?new=true so a refresh or Back does not open the form again.
+          if (openNew) window.history.replaceState(null, "", "/meetings");
+        }}
         attachmentsOn={attachmentsOn}
       />
     </>

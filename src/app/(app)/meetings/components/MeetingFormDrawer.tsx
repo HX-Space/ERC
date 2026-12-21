@@ -15,9 +15,10 @@ import { discardUploadAction } from "@/app/actions/attachments";
 import type { PendingAttachment } from "@/lib/attachments";
 import { useToast } from "@/components/ui/toast";
 import type { MeetingAiAssist } from "@/lib/ai";
-import { OUTCOME_SECTIONS, PULSE_INDICATORS, PULSE_SCALE, PULSE_SCALE_AR } from "@/lib/constants";
+import { MEETING_NEEDS_CONTENT, OUTCOME_SECTIONS, PULSE_INDICATORS, PULSE_SCALE, PULSE_SCALE_AR } from "@/lib/constants";
+import { htmlToText } from "@/lib/rich-text";
 import { addDaysIso, todayIso } from "@/lib/format";
-import { avgPulse, emptyPulse, formatPulse } from "@/lib/pulse";
+import { avgPulse, emptyPulse, formatPulse, hasPulseScore } from "@/lib/pulse";
 import type {
   EmployeeRecord,
   MeetingChannel,
@@ -115,6 +116,15 @@ export function MeetingFormDrawer({
   }
 
   async function save() {
+    // Outcomes and pulse are optional, but a meeting with neither needs at least one attachment.
+    const hasOutcome = [form.positive, form.risk, form.negative, form.recommendation, form.followUpNote].some(
+      (v) => htmlToText(v).trim(),
+    );
+    const hasPulse = form.meetingType === "Individual" && hasPulseScore(form.pulse);
+    if (!hasOutcome && !hasPulse && !form.attachments.length) {
+      toast(t(MEETING_NEEDS_CONTENT.en, MEETING_NEEDS_CONTENT.ar));
+      return;
+    }
     setSaving(true);
     const pulse =
       form.meetingType === "Individual" &&
@@ -432,7 +442,12 @@ export function MeetingFormDrawer({
 
       {attachmentsOn ? (
         <section className="space-y-3 rounded-[var(--radius)] border border-line bg-surface p-4">
-          <h3 className="text-sm">{t("Attachments", "المرفقات")}</h3>
+          <div>
+            <h3 className="text-sm">{t("Attachments", "المرفقات")}</h3>
+            <p className="text-xs text-muted">
+              {t("Required if no outcome or pulse is entered.", "مطلوب إذا لم تُكتب أي نتيجة أو تقييم نبض.")}
+            </p>
+          </div>
           <AttachmentPicker
             owner="meeting"
             value={form.attachments}

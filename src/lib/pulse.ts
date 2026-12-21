@@ -9,6 +9,11 @@ export function avgPulse(pulse: PulseScores | null | undefined): number | null {
   return nums.reduce((a, b) => a + b, 0) / nums.length;
 }
 
+/** True when at least one indicator has a 1 to 5 score ("not observed" does not count). */
+export function hasPulseScore(pulse: PulseScores | null | undefined): boolean {
+  return avgPulse(pulse) !== null;
+}
+
 export function formatPulse(value: number | null | undefined): string {
   if (value == null || Number.isNaN(value)) return "–";
   return value.toFixed(1);

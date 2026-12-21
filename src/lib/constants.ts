@@ -206,3 +206,9 @@ export const ROLE_LABELS_AR: Record<UserRole, string> = {
   HR: "الموارد البشرية / الإدارة",
   MANAGER: "مدير",
 };
+
+/** Shown when a meeting has no outcome, no 1 to 5 pulse score and no attachment. */
+export const MEETING_NEEDS_CONTENT = {
+  en: "Add a meeting outcome, a pulse score, or at least one attachment before saving.",
+  ar: "أضف نتيجة للاجتماع أو تقييم نبض أو مرفقاً واحداً على الأقل قبل الحفظ.",
+};

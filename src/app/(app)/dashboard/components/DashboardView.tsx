@@ -303,7 +303,7 @@ export async function DashboardView({ data }: { data: DashboardData }) {
         <div className="flex items-center gap-2">
           {data.canCreate ? (
             <Go
-              href="/meetings"
+              href="/meetings?new=true"
               className="inline-flex h-9 items-center gap-2 rounded-[6px] border border-line-2 bg-surface px-3.5 text-[13px] font-medium text-ink transition-colors hover:bg-surface-2"
             >
               <Plus className="size-4" strokeWidth={1.75} />

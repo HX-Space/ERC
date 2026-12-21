@@ -7,6 +7,8 @@ import { can } from "@/lib/rbac";
 import { createMeeting } from "@/repositories/meetings";
 import { htmlToText } from "@/lib/rich-text";
 import { cleanRichText } from "@/lib/rich-text-server";
+import { hasPulseScore } from "@/lib/pulse";
+import { MEETING_NEEDS_CONTENT } from "@/lib/constants";
 import type { PendingAttachment } from "@/lib/attachments";
 import { checkUploads } from "@/lib/attachments-server";
 import { hrxFailure } from "@/lib/hrx-erc";
@@ -49,9 +51,8 @@ export async function createMeetingAction(input: {
     recommendation: cleanRichText(input.recommendation),
     followUpNote: cleanRichText(input.followUpNote),
   };
-  if (!Object.values(clean).some((t) => htmlToText(t).trim())) {
-    return { ok: false, error: t("Write at least one outcome before saving.", "اكتب نتيجة واحدة على الأقل قبل الحفظ.") };
-  }
+  const hasOutcome = Object.values(clean).some((t) => htmlToText(t).trim());
+  const hasPulse = input.meetingType === "Individual" && hasPulseScore(input.pulse);
 
   const { attachments, ...rest } = input;
   const payload: CreateMeetingInput = {
@@ -63,6 +64,10 @@ export async function createMeetingAction(input: {
   let meeting;
   try {
     const { files } = await checkUploads(attachments);
+    // Outcomes and pulse are optional, but a meeting with neither needs at least one attachment.
+    if (!hasOutcome && !hasPulse && !files.length) {
+      return { ok: false, error: t(MEETING_NEEDS_CONTENT.en, MEETING_NEEDS_CONTENT.ar) };
+    }
     meeting = await createMeeting(payload, files);
   } catch (error) {
     return { ok: false, error: hrxFailure(error, t) };
