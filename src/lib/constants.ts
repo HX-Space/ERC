@@ -113,14 +113,15 @@ export const ROLE_VIEWS: Record<UserRole, AppView[]> = {
     "dashboard",
     "meetings",
     "follow-ups",
+    "violations",
     "employees",
     "directory",
     "analytics",
     "feedback",
     "admin",
   ],
-  ER: ["dashboard", "meetings", "follow-ups", "employees", "directory"],
-  HR: ["dashboard", "analytics", "employees", "follow-ups"],
+  ER: ["dashboard", "meetings", "follow-ups", "violations", "employees", "directory"],
+  HR: ["dashboard", "analytics", "employees", "follow-ups", "violations"],
   MANAGER: ["feedback"],
 };
 
@@ -148,6 +149,13 @@ export const VIEW_META: Record<
     href: "/follow-ups",
     description: "Open actions from ER meetings",
     descriptionAr: "الإجراءات المفتوحة من اجتماعات علاقات الموظفين",
+  },
+  violations: {
+    label: "Violations",
+    labelAr: "المخالفات",
+    href: "/violations",
+    description: "Violations referred to ERC from MRP",
+    descriptionAr: "المخالفات المحالة إلى ERC من MRP",
   },
   employees: {
     label: "History",

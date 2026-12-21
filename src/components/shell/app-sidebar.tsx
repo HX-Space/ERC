@@ -17,6 +17,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Shield,
+  ShieldAlert,
   Users,
   X,
 } from "lucide-react";
@@ -32,6 +33,7 @@ const ICONS: Record<AppView, Icon> = {
   dashboard: LayoutDashboard,
   meetings: CalendarDays,
   "follow-ups": ClipboardList,
+  violations: ShieldAlert,
   employees: Users,
   directory: FolderOpen,
   analytics: BarChart3,
@@ -40,7 +42,7 @@ const ICONS: Record<AppView, Icon> = {
 };
 
 const GROUPS: Array<{ label: string; labelAr: string; views: AppView[] }> = [
-  { label: "Casework", labelAr: "الحالات", views: ["dashboard", "meetings", "follow-ups", "employees"] },
+  { label: "Casework", labelAr: "الحالات", views: ["dashboard", "meetings", "follow-ups", "violations", "employees"] },
   { label: "People", labelAr: "الأشخاص", views: ["directory", "feedback"] },
   { label: "Insight", labelAr: "الرؤى", views: ["analytics"] },
   { label: "Workspace", labelAr: "مساحة العمل", views: ["admin"] },
@@ -73,6 +75,7 @@ function initials(name: string) {
 function NavList({
   items,
   overdueCount,
+  waitingCount,
   collapsed,
   pendingHref,
   onStart,
@@ -80,6 +83,7 @@ function NavList({
 }: {
   items: NavItem[];
   overdueCount: number;
+  waitingCount: number;
   collapsed: boolean;
   pendingHref: string | null;
   onStart: (href: string, e: React.MouseEvent) => void;
@@ -107,17 +111,24 @@ function NavList({
               {groupItems.map((item) => {
                 const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
                 const Icon = ICONS[item.view];
-                const showCount = item.view === "follow-ups" && overdueCount > 0;
+                // Red count beside an item: overdue follow-ups, and violations waiting on ERC.
+                const badge =
+                  item.view === "follow-ups" && overdueCount > 0
+                    ? { n: overdueCount, en: "late", ar: "متأخرة", aria: "overdue" }
+                    : item.view === "violations" && waitingCount > 0
+                      ? { n: waitingCount, en: "waiting", ar: "بانتظار", aria: "waiting on ERC" }
+                      : null;
+                const showCount = badge !== null;
                 return (
                   <li key={item.href}>
                     <Link prefetch={false}
                       href={item.href}
                       title={collapsed ? t(item.label, item.labelAr) : undefined}
                       aria-label={
-                        showCount
+                        badge
                           ? t(
-                              `${item.label}, ${overdueCount} overdue`,
-                              `${item.labelAr}، ${overdueCount} متأخرة`,
+                              `${item.label}, ${badge.n} ${badge.aria}`,
+                              `${item.labelAr}، ${badge.n} ${badge.ar}`,
                             )
                           : t(item.label, item.labelAr)
                       }
@@ -138,9 +149,9 @@ function NavList({
                       {!collapsed ? (
                         <>
                           <span className="flex-1 truncate">{t(item.label, item.labelAr)}</span>
-                          {showCount ? (
+                          {badge ? (
                             <span className="num text-[12px] font-medium text-risk">
-                              {t(`${overdueCount} late`, `${overdueCount} متأخرة`)}
+                              {t(`${badge.n} ${badge.en}`, `${badge.n} ${badge.ar}`)}
                             </span>
                           ) : null}
                         </>
@@ -214,6 +225,7 @@ const iconButton = `inline-flex ${iconButtonBase}`;
 export function AppShell({
   items,
   overdueCount,
+  waitingCount,
   userName,
   roleLabel,
   todayLabel,
@@ -221,6 +233,7 @@ export function AppShell({
 }: {
   items: NavItem[];
   overdueCount: number;
+  waitingCount: number;
   userName: string;
   roleLabel: string;
   todayLabel: string;
@@ -296,6 +309,7 @@ export function AppShell({
           <NavList
             items={items}
             overdueCount={overdueCount}
+            waitingCount={waitingCount}
             collapsed={collapsed}
             pendingHref={pendingHref}
             onStart={startNavigation}
@@ -389,6 +403,7 @@ export function AppShell({
                 onStart={startNavigation}
                 items={items}
                 overdueCount={overdueCount}
+                waitingCount={waitingCount}
                 collapsed={false}
                 onNavigate={() => setMenuOpen(false)}
               />

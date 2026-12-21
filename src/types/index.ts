@@ -13,6 +13,7 @@ export type AppView =
   | "dashboard"
   | "meetings"
   | "follow-ups"
+  | "violations"
   | "employees"
   | "directory"
   | "analytics"

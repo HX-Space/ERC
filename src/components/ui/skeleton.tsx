@@ -203,6 +203,7 @@ export const SKELETON_FOR: Record<string, () => React.ReactElement> = {
   "/dashboard": DashboardSkeleton,
   "/meetings": MeetingsSkeleton,
   "/follow-ups": FollowupsSkeleton,
+  "/violations": FollowupsSkeleton,
   "/employees": HistorySkeleton,
   "/directory": DirectorySkeleton,
   "/analytics": AnalyticsSkeleton,
