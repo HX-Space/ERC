@@ -3,6 +3,7 @@ import { ercCall, ercList, readOrEmpty } from "@/lib/hrx-erc";
 import { obj, str, type Json } from "@/lib/hrx-server";
 import {
   isErcStatus,
+  type EarlierCase,
   type Named,
   type ViolationCase,
   type ViolationDetail,
@@ -54,6 +55,10 @@ function toCase(r: Json): ViolationCase {
   };
 }
 
+function toEarlier(r: Json): EarlierCase {
+  return { ...toCase(r), type: str(r.type), requestStatus: str(r.status), pct: str(obj(r.data)?.pct) };
+}
+
 function toHistory(h: Json): ViolationHistoryEntry {
   return {
     at: str(h.at),
@@ -83,7 +88,7 @@ export const violationsWaiting = cache(async (): Promise<number> => {
   }
 });
 
-/** One case with its report, history and files, plus the employee's violations in the last 6 months. */
+/** One case with its report, history and files, plus the employee's violations and deductions in the last 6 months. */
 export async function getViolation(code: string): Promise<ViolationDetail> {
   const r = await ercCall("GET", `${BASE}/${encodeURIComponent(code)}`);
   const base = toCase(r);
@@ -92,7 +97,7 @@ export async function getViolation(code: string): Promise<ViolationDetail> {
     ? await readOrEmpty("earlier violations", async () =>
         (
           await ercList(`/api/v1/erc/employees/${encodeURIComponent(base.employeeCode)}/violations`, { months: "6" })
-        ).map(toCase),
+        ).map(toEarlier),
       )
     : [];
   return {
@@ -113,7 +118,7 @@ export async function getViolation(code: string): Promise<ViolationDetail> {
       .map((h) => toHistory(obj(h) ?? {}))
       .sort((a, b) => b.at.localeCompare(a.at)),
     files: list(r.attachments).map((f) => toFile(obj(f) ?? {})),
-    earlier: earlier.filter((v) => v.code !== base.code),
+    earlier: earlier.filter((v) => v.code !== base.code && v.requestStatus !== "draft"),
   };
 }
 

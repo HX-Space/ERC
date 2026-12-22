@@ -12,6 +12,7 @@ import { useLang, useT } from "@/components/i18n/lang";
 import { formatDate } from "@/lib/format";
 import {
   CATEGORY_LABEL,
+  DEDUCTION_STATUS_META,
   ERC_STATUSES,
   ERC_STATUS_META,
   IMPACT_LABEL,
@@ -25,6 +26,7 @@ import {
   labelOf,
   nameIn,
   statusLabel,
+  type EarlierCase,
   type ErcStatus,
   type ViolationDetail,
 } from "@/lib/violations";
@@ -208,7 +210,7 @@ function CaseView({ v, canUpdate, onChanged }: { v: ViolationDetail; canUpdate: 
         ) : null
       ) : null}
 
-      <Section title={t("Earlier violations (last 6 months)", "مخالفات سابقة (آخر 6 أشهر)")}>
+      <Section title={t("Earlier violations and deductions (last 6 months)", "مخالفات وخصومات سابقة (آخر 6 أشهر)")}>
         {v.earlier.length ? (
           <ul className="divide-y divide-line">
             {v.earlier.map((e) => (
@@ -217,14 +219,17 @@ function CaseView({ v, canUpdate, onChanged }: { v: ViolationDetail; canUpdate: 
                   <span className="mono font-medium">{e.ref || e.code}</span>{" "}
                   <span className="text-muted">
                     · {fmt(e.date || e.submittedAt)} · {labelOf(SUB_LABEL, e.sub, lang)}
+                    {e.type === "ded"
+                      ? ` · ${t("Direct deduction", "خصم مباشر")}${e.pct ? ` ${t(`${e.pct}% of basic`, `${e.pct}% من الأساسي`)}` : ""}`
+                      : ""}
                   </span>
                 </div>
-                <Pill tone={ERC_STATUS_META[e.ercStatus].tone}>{statusLabel(e.ercStatus, lang)}</Pill>
+                <EarlierStatus e={e} />
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted">{t("No other violations in the last 6 months.", "لا توجد مخالفات أخرى في آخر 6 أشهر.")}</p>
+          <p className="text-sm text-muted">{t("No other violations or deductions in the last 6 months.", "لا توجد مخالفات أو خصومات أخرى في آخر 6 أشهر.")}</p>
         )}
       </Section>
 
@@ -250,6 +255,14 @@ function CaseView({ v, canUpdate, onChanged }: { v: ViolationDetail; canUpdate: 
       </Section>
     </>
   );
+}
+
+/** A direct deduction never reaches ERC, so it shows its approval status instead of an ERC one. */
+function EarlierStatus({ e }: { e: EarlierCase }) {
+  const lang = useLang();
+  if (e.type !== "ded") return <Pill tone={ERC_STATUS_META[e.ercStatus].tone}>{statusLabel(e.ercStatus, lang)}</Pill>;
+  const meta = DEDUCTION_STATUS_META[e.requestStatus];
+  return <Pill tone={meta?.tone ?? "mute"}>{meta ? meta.label[lang === "ar" ? 1 : 0] : e.requestStatus}</Pill>;
 }
 
 function ErcUpdateForm({ v, onChanged }: { v: ViolationDetail; onChanged: () => void }) {

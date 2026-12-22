@@ -79,6 +79,16 @@ export const SEVERITY_LABEL: Record<string, L2> = {
 
 export const YES_NO_LABEL: Record<string, L2> = { yes: ["Yes", "نعم"], no: ["No", "لا"] };
 
+/** Request statuses of a direct deduction (type `ded`), which never goes through ERC. */
+export const DEDUCTION_STATUS_META: Record<string, { label: L2; tone: Tone }> = {
+  pgm: { label: ["Pending GM", "بانتظار المدير العام"], tone: "warn" },
+  phr: { label: ["Pending HR", "بانتظار HR"], tone: "info" },
+  ret: { label: ["Returned", "معاد للتعديل"], tone: "warn" },
+  app: { label: ["Approved", "معتمد"], tone: "ok" },
+  rej: { label: ["Rejected", "مرفوض"], tone: "risk" },
+  can: { label: ["Cancelled", "ملغي"], tone: "mute" },
+};
+
 /** A label from one of the lists above; an unknown key shows as it is. */
 export function labelOf(list: Record<string, L2>, key: string, lang: "en" | "ar"): string {
   const l = list[key];
@@ -138,6 +148,15 @@ export interface ViolationFile {
   size: number;
 }
 
+/** One row of the employee's last 6 months: a violation (`viol`) or a direct deduction (`ded`). */
+export interface EarlierCase extends ViolationCase {
+  type: string;
+  /** Request status; for a deduction this is the one to show, since it has no ERC status. */
+  requestStatus: string;
+  /** Deduction, % of basic salary. */
+  pct: string;
+}
+
 /** One case with the head of department's full report, history, files and earlier violations. */
 export interface ViolationDetail extends ViolationCase {
   time: string;
@@ -151,6 +170,6 @@ export interface ViolationDetail extends ViolationCase {
   employeeResponse: string;
   history: ViolationHistoryEntry[];
   files: ViolationFile[];
-  /** The employee's other violations in the last 6 months. */
-  earlier: ViolationCase[];
+  /** The employee's other violations and direct deductions in the last 6 months. */
+  earlier: EarlierCase[];
 }
